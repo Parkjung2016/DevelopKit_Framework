@@ -8,6 +8,9 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
 {
     /// <summary>태그 JSON 변경을 모아 메인 스레드에서 한 번만 Reload합니다.</summary>
     [InitializeOnLoad]
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class GameplayTagsFileWatcher
     {
         private const double ReloadDelaySeconds = 0.15d;

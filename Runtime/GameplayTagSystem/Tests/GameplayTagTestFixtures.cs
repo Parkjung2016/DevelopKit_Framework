@@ -5,6 +5,9 @@ using PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime;
 
 namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Tests
 {
+#if UNITY_6000_5_OR_NEWER
+  [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
   internal static class GameplayTagTestFixtures
   {
     public const string StandardJson =

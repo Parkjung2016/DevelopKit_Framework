@@ -15,6 +15,9 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
         public const int EquipmentType = 3;
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class EquipmentTestItemDatabase : IItemDatabase
     {
         public static readonly EquipmentTestItemDatabase Shared = new();

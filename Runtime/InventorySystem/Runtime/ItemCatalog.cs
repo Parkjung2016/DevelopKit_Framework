@@ -42,6 +42,9 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
             Current.TryGetDefinition(itemId, out definition);
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class NullItemCatalog : IItemCatalog
     {
         public static readonly NullItemCatalog Instance = new();

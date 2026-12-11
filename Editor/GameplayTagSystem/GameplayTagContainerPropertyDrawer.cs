@@ -7,7 +7,10 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
 {
     /// <summary><see cref="GameplayTagContainer"/> 필드용 인스펙터 드로어입니다.</summary>
     [CustomPropertyDrawer(typeof(GameplayTagContainer))]
-    public sealed class GameplayTagContainerPropertyDrawer : PropertyDrawer
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
+    public sealed partial class GameplayTagContainerPropertyDrawer : PropertyDrawer
     {
         private const float Gap = 4f;
         private const float ChipHeight = 20f;

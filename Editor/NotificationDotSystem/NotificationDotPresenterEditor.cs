@@ -36,15 +36,15 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
 
         private ReorderableList targetList;
         private SerializedProperty spawnPoint;
-        private SerializedProperty targets;
+        private SerializedProperty targetEntries;
 
         private void OnEnable()
         {
             spawnPoint = serializedObject.FindProperty("spawnPoint");
-            targets = serializedObject.FindProperty("targets");
+            targetEntries = serializedObject.FindProperty("targets");
             BuildOptions();
 
-            targetList = new ReorderableList(serializedObject, targets, true, true, true, true)
+            targetList = new ReorderableList(serializedObject, targetEntries, true, true, true, true)
             {
                 drawHeaderCallback = rect => EditorGUI.LabelField(rect, "감시할 알림"),
                 drawElementCallback = DrawTarget,
@@ -89,10 +89,10 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
 
         private float GetTargetHeight(int index)
         {
-            if (index < 0 || index >= targets.arraySize)
+            if (index < 0 || index >= targetEntries.arraySize)
                 return EditorGUIUtility.singleLineHeight + 6f;
 
-            SerializedProperty element = targets.GetArrayElementAtIndex(index);
+            SerializedProperty element = targetEntries.GetArrayElementAtIndex(index);
             DotOption option = FindOption(element);
             int rows = option != null && !string.IsNullOrWhiteSpace(option.Relation) ? 3 : 2;
             return EditorGUIUtility.singleLineHeight * rows + RowGap * (rows - 1) + 6f;
@@ -100,7 +100,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
 
         private void DrawTarget(Rect rect, int index, bool isActive, bool isFocused)
         {
-            SerializedProperty element = targets.GetArrayElementAtIndex(index);
+            SerializedProperty element = targetEntries.GetArrayElementAtIndex(index);
             SerializedProperty priority = element.FindPropertyRelative("priority");
             DotOption option = FindOption(element);
 
@@ -416,9 +416,9 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
         {
             serializedObject.Update();
 
-            for (int i = 0; i < targets.arraySize; i++)
+            for (int i = 0; i < targetEntries.arraySize; i++)
             {
-                SerializedProperty existing = targets.GetArrayElementAtIndex(i);
+                SerializedProperty existing = targetEntries.GetArrayElementAtIndex(i);
                 string typeName = existing.FindPropertyRelative("enumTypeName").stringValue;
                 long rawValue = existing.FindPropertyRelative("enumValue").longValue;
                 if (BuildIdentity(typeName, rawValue) != option.Identity)
@@ -430,9 +430,9 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
                 return;
             }
 
-            int index = targets.arraySize;
-            targets.InsertArrayElementAtIndex(index);
-            SerializedProperty element = targets.GetArrayElementAtIndex(index);
+            int index = targetEntries.arraySize;
+            targetEntries.InsertArrayElementAtIndex(index);
+            SerializedProperty element = targetEntries.GetArrayElementAtIndex(index);
             element.FindPropertyRelative("enumTypeName").stringValue = option.TypeName;
             element.FindPropertyRelative("enumValue").longValue = option.RawValue;
             element.FindPropertyRelative("priority").intValue = 0;

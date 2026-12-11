@@ -6,6 +6,9 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
         bool TryCreate(int itemId, out IItemInstanceData data);
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class NullItemInstanceFactory : IItemInstanceFactory
     {
         public static readonly NullItemInstanceFactory Instance = new();

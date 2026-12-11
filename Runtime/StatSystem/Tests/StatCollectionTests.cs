@@ -88,6 +88,24 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Tests
         }
 
         [Test]
+        public void RestoreSnapshot_StrictModeLeavesExistingStatsUnchangedWhenStatIsMissing()
+        {
+            var saved = new StatCollection();
+            saved.Initialize(new[]
+            {
+                new StatDefinition(StatTestDatabase.HpStatName, minValue: 0f, maxValue: 100f, baseValue: 10f),
+                new StatDefinition(StatTestDatabase.UnknownStatName, minValue: 0f, maxValue: 100f, baseValue: 1f)
+            });
+            StatCollectionSnapshot snapshot = saved.CaptureSnapshot();
+            Stat hp = collection.GetStat(StatTestDatabase.HpStatName);
+            collection.SetFlatModifier(hp.Id, "equipment", 15f);
+
+            Assert.Throws<KeyNotFoundException>(() => collection.RestoreSnapshot(snapshot, ignoreMissingStats: false));
+            Assert.That(hp.BaseValue, Is.EqualTo(50f));
+            Assert.That(hp.Value, Is.EqualTo(65f));
+        }
+
+        [Test]
         public void CaptureSnapshot_CanReuseDestination()
         {
             var destination = new StatCollectionSnapshot();

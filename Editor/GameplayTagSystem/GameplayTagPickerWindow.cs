@@ -9,6 +9,9 @@ using UnityEngine.UIElements;
 namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
 {
     /// <summary>인스펙터·드로어에서 열리는 태그 선택 드롭다운 창입니다.</summary>
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class GameplayTagPickerWindow : EditorWindow
     {
         private static GameplayTagPickerWindow instance;

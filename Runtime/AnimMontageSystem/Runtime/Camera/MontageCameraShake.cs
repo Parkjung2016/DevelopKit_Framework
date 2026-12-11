@@ -52,6 +52,9 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
         void Reset();
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public static class MontageCameraShakeRuntime
     {
         private static IMontageCameraShakeProvider provider;
@@ -96,6 +99,9 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
         }
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public static class MontageCameraShakeSampler
     {
         public static readonly Vector3 PositionAmplitude = new(0.025f, 0.02f, 0.01f);

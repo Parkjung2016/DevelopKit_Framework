@@ -6,6 +6,9 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
     /// <summary>
     /// Stat Modifier의 출처를 식별합니다. 문자열 키는 저장되며, 런타임 키는 현재 실행 중에만 유효합니다.
     /// </summary>
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public readonly struct StatModifierKey : IEquatable<StatModifierKey>
     {
         private static long nextRuntimeId;

@@ -8,6 +8,9 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
     /// <summary>계층형 이름으로 식별되는 게임플레이 태그 값입니다.</summary>
     [Serializable]
     [DebuggerDisplay("{serializedTagName,nq}")]
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public struct GameplayTag : IEquatable<GameplayTag>, ISerializationCallbackReceiver
     {
         /// <summary>태그가 없음을 나타내는 값입니다.</summary>

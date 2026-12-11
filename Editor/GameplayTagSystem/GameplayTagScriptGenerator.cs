@@ -10,6 +10,9 @@ using UnityEditor;
 namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
 {
     /// <summary>Tag Manager 태그 목록에서 <c>GameplayTag</c> 정적 접근자 C# 코드를 생성합니다.</summary>
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class GameplayTagScriptGenerator
     {
         private const string OutputAssetPath =

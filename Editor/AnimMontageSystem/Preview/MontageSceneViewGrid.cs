@@ -3,6 +3,9 @@ using UnityEngine;
 
 namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 {
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class MontageSceneViewGrid
     {
         private const float MinimumGridStep = 0.05f;
@@ -253,6 +256,9 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         }
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class MontagePreviewSceneGizmos
     {
         private const string ShadowName = "Montage Preview Shadow";

@@ -4,6 +4,9 @@ using System.Collections.Generic;
 namespace PJDev.DevelopKit.Framework.UISystem.Runtime
 {
     /// <summary>중복 허용 UI 인스턴스의 표시용 이름 접미사를 재사용합니다.</summary>
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class UIViewDuplicateInstanceNaming
     {
         private static readonly Dictionary<string, int> nextIndexByViewId = new(StringComparer.Ordinal);

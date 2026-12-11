@@ -4,7 +4,10 @@ using UnityEngine.UIElements;
 
 namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
 {
-    internal static class InventoryEditorStyleSheet
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
+    internal static partial class InventoryEditorStyleSheet
     {
         private static StyleSheet cachedSheet;
 

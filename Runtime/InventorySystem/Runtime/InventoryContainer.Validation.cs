@@ -105,6 +105,21 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
             return true;
         }
 
+        private static bool RequiresSwap(in SlotData source, in SlotData target, in ItemDefinition definition) =>
+            !target.IsEmpty && (target.ItemId != source.ItemId || !definition.IsStackable ||
+                source.InstanceId > 0 || target.InstanceId > 0);
+
+        private InventoryFailReason GetSlotTransferDenial(in SlotData source, int destinationIndex)
+        {
+            if (source.IsEmpty)
+                return InventoryFailReason.None;
+            if (!TryGetDefinition(source.ItemId, out ItemDefinition definition))
+                return InventoryFailReason.DefinitionNotFound;
+            return CanAcceptSlot(destinationIndex, definition)
+                ? InventoryFailReason.None
+                : InventoryFailReason.SlotRuleDenied;
+        }
+
         public bool CanMoveSlot(int fromSlotIndex, int toSlotIndex, out InventoryFailReason reason)
         {
             reason = InventoryFailReason.None;
@@ -128,17 +143,17 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
                 return false;
             }
 
-            SlotData toSlot = slots[toSlotIndex];
-            if (toSlot.IsEmpty && !CanAcceptSlot(toSlotIndex, definition))
+            if (!CanAcceptSlot(toSlotIndex, definition))
             {
                 reason = InventoryFailReason.SlotRuleDenied;
                 return false;
             }
 
-            if (!toSlot.IsEmpty && toSlot.ItemId == itemId && !CanAcceptSlot(toSlotIndex, definition))
+            SlotData toSlot = slots[toSlotIndex];
+            if (UsesCustomSlotRule && RequiresSwap(slots[fromSlotIndex], toSlot, definition))
             {
-                reason = InventoryFailReason.SlotRuleDenied;
-                return false;
+                reason = GetSlotTransferDenial(toSlot, fromSlotIndex);
+                return reason == InventoryFailReason.None;
             }
 
             return true;

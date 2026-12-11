@@ -10,7 +10,10 @@ using UnityEngine.UIElements;
 
 namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
 {
-    public sealed class SaveBrowserWindow : EditorWindow
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
+    public sealed partial class SaveBrowserWindow : EditorWindow
     {
         private const string StyleGuid = "deb6d2fa55c343858a559ccf14d03d08";
         private static StyleSheet cachedStyleSheet;

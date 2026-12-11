@@ -10,6 +10,9 @@ namespace PJDev.DevelopKit.Framework.Editors.ProjectBrowser
     /// Project 창에서 방문한 폴더를 기록하고 이전/다음 폴더로 이동합니다.
     /// </summary>
     [InitializeOnLoad]
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class ProjectBrowserHistory
     {
         private const int MaxHistoryCount = 100;

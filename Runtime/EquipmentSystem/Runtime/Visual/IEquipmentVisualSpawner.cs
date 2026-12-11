@@ -10,6 +10,9 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
         void Release(ISocketItem socketItem);
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class NullEquipmentVisualSpawner : IEquipmentVisualSpawner
     {
         public static readonly NullEquipmentVisualSpawner Instance = new();

@@ -543,34 +543,6 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
             return row;
         }
 
-        public static VisualElement BuildFullInspector(SerializedObject serializedObject, bool includeScript = false)
-        {
-            var root = new VisualElement();
-            serializedObject.Update();
-
-            SerializedProperty iterator = serializedObject.GetIterator();
-            if (!iterator.NextVisible(true))
-                return root;
-
-            do
-            {
-                if (!includeScript && iterator.name == "m_Script")
-                    continue;
-
-                var field = new PropertyField(iterator.Copy());
-                field.Bind(serializedObject);
-                root.Add(field);
-            }
-            while (iterator.NextVisible(false));
-
-            root.TrackSerializedObjectValue(serializedObject, _ =>
-            {
-                serializedObject.ApplyModifiedProperties();
-            });
-
-            return root;
-        }
-
         public static VisualElement BuildPropertyInspector(SerializedObject serializedObject, params string[] propertyNames) =>
             BuildPropertyInspector(serializedObject, null, propertyNames);
 

@@ -2,6 +2,9 @@
 
 namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
 {
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class NoSaveEncryption : ISaveEncryption
     {
         public static readonly NoSaveEncryption Instance = new();

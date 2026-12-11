@@ -100,5 +100,23 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Tests
             Assert.AreEqual(1, equipment.GetItemCount(InventoryTestItemDatabase.EquipmentItemId));
             Assert.AreEqual(0, main.GetItemCount(InventoryTestItemDatabase.EquipmentItemId));
         }
+
+        [Test]
+        public void TryMoveBetween_PartialStackLeavesRemainderAtSource()
+        {
+            const int itemId = InventoryTestItemDatabase.GeneralItemId;
+            InventoryContainer target = InventoryTestFixtures.CreateMainContainer(containerId: "target");
+            group.RegisterContainer(target);
+            Assert.IsTrue(main.TryAddItemToSlot(0, itemId, 4).Success);
+            Assert.IsTrue(target.TryAddItemToSlot(0, itemId, 3).Success);
+
+            InventoryChangeResult result = group.TryMoveBetween("main", 0, "target", 0);
+
+            Assert.That(result.IsPartialSuccess, Is.True);
+            Assert.That(result.ProcessedCount, Is.EqualTo(2));
+            Assert.That(result.Remainder, Is.EqualTo(2));
+            Assert.That(main.GetSlot(0).Stack.Count, Is.EqualTo(2));
+            Assert.That(target.GetSlot(0).Stack.Count, Is.EqualTo(5));
+        }
     }
 }

@@ -7,6 +7,9 @@ using UnityEditor;
 
 namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
 {
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class InventoryEnumScriptGenerator
     {
         private static string GeneratedRoot => InventoryEnumPaths.GeneratedRoot;

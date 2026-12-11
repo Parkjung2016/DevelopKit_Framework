@@ -10,7 +10,10 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
     /// <summary>
     /// ProjectSettings/GameplayTags/*.json 파일에서 태그를 읽고 쓰는 소스입니다.
     /// </summary>
-    internal sealed class FileGameplayTagSource : IGameplayTagSource, IDeleteTagHandler, IGameplayTagEditHandler
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
+    internal sealed partial class FileGameplayTagSource : IGameplayTagSource, IDeleteTagHandler, IGameplayTagEditHandler
     {
         private static readonly Dictionary<string, FileGameplayTagSource> SourcesByPath =
             new(StringComparer.OrdinalIgnoreCase);

@@ -11,7 +11,10 @@ using Object = UnityEngine.Object;
 
 namespace PJDev.DevelopKit.Framework.Editors.StatSystem
 {
-    public sealed class StatDatabaseWindow : EditorWindow
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
+    public sealed partial class StatDatabaseWindow : EditorWindow
     {
         private const string StyleGuid = "ccca89dbaa4945cdb65ce8efdc886385";
         private static StyleSheet cachedStyleSheet;

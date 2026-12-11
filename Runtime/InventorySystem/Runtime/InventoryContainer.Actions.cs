@@ -152,6 +152,9 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
             if (!CanAcceptSlot(slotIndex, definition))
                 return Fail(InventoryChangeType.Add, ResolveSlotRuleDeniedReason(definition), itemId, count, primarySlotIndex: slotIndex);
 
+            if (!PassesCapacityRule(definition, count, out InventoryFailReason capacityReason))
+                return Fail(InventoryChangeType.Add, capacityReason, itemId, count, primarySlotIndex: slotIndex);
+
             EnsureInstanceRegistered(itemId, instanceId);
 
             int totalBefore = GetItemCount(itemId);

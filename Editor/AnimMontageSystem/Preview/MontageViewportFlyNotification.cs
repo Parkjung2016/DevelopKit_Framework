@@ -3,7 +3,10 @@ using UnityEngine;
 
 namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 {
-    internal static class MontageViewportFlyNotification
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
+    internal static partial class MontageViewportFlyNotification
     {
         private const float DisplayDuration = 0.5f;
         private const float FadeDuration = 0.15f;

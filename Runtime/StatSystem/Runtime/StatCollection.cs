@@ -15,15 +15,7 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
 
         public void Initialize(IStatCatalog catalog, IReadOnlyList<StatOverrideEntry> overrides = null)
         {
-            stats.Clear();
-
-            if (catalog != null)
-            {
-                IReadOnlyList<StatDefinition> definitions = catalog.Definitions;
-                for (int i = 0; i < definitions.Count; i++)
-                    AddOrReplace(definitions[i]);
-            }
-
+            Initialize(catalog?.Definitions);
             ApplyOverrides(overrides);
         }
 
@@ -118,43 +110,38 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
             if (snapshot == null)
                 throw new ArgumentNullException(nameof(snapshot));
 
+            IReadOnlyList<StatValueSnapshot> values = snapshot.Stats;
+            IReadOnlyList<StatModifierSnapshot> modifiers = snapshot.Modifiers;
+            if (!ignoreMissingStats)
+            {
+                // 빠진 스탯이 있으면 기존 값과 Modifier를 변경하기 전에 중단합니다.
+                for (int i = 0; i < values.Count; i++)
+                    GetStat(values[i].Id);
+                for (int i = 0; i < modifiers.Count; i++)
+                    GetStat(modifiers[i].Id);
+            }
+
             foreach (Stat stat in stats.Values)
                 stat.ClearPersistentModifiers();
 
             int restoredCount = 0;
-            IReadOnlyList<StatValueSnapshot> values = snapshot.Stats;
             for (int i = 0; i < values.Count; i++)
             {
                 StatValueSnapshot savedStat = values[i];
-                if (TryGetStat(savedStat.Id, out Stat stat))
-                {
-                    stat.BaseValue = savedStat.BaseValue;
-                    restoredCount++;
+                if (!TryGetStat(savedStat.Id, out Stat stat))
                     continue;
-                }
 
-                if (!ignoreMissingStats)
-                    throw new KeyNotFoundException($"Stat '{savedStat.Id.Value}' was not found.");
+                stat.BaseValue = savedStat.BaseValue;
+                restoredCount++;
             }
 
-            IReadOnlyList<StatModifierSnapshot> modifiers = snapshot.Modifiers;
             for (int i = 0; i < modifiers.Count; i++)
             {
                 StatModifierSnapshot savedModifier = modifiers[i];
-                if (TryGetStat(savedModifier.Id, out Stat stat))
-                {
-                    if (!string.IsNullOrWhiteSpace(savedModifier.Key))
-                    {
-                        stat.SetModifier(
-                            StatModifierKey.Persistent(savedModifier.Key),
-                            savedModifier.Modifier);
-                    }
-
+                if (string.IsNullOrWhiteSpace(savedModifier.Key) || !TryGetStat(savedModifier.Id, out Stat stat))
                     continue;
-                }
 
-                if (!ignoreMissingStats)
-                    throw new KeyNotFoundException($"Stat '{savedModifier.Id.Value}' was not found.");
+                stat.SetModifier(StatModifierKey.Persistent(savedModifier.Key), savedModifier.Modifier);
             }
 
             return restoredCount;

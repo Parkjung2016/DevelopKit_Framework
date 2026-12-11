@@ -5,6 +5,10 @@ using UnityEngine;
 
 namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Cinemachine
 {
+    // 플레이 시작 시 기존 카메라 설정을 복구한 뒤 같은 공급자를 다시 연결합니다.
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class MontageCinemachineCameraShakeProvider : IMontageCameraShakeProvider
     {
         private sealed class Session

@@ -10,6 +10,9 @@ using UnityEngine.UIElements;
 
 namespace PJDev.DevelopKit.Framework.Editors.EquipmentSystem
 {
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class EquipmentEditorUI
     {
         internal const string ItemDatabasePrefsPrefix = "PJDev.EquipmentSetup.ItemDb.";

@@ -4,6 +4,9 @@ using PJDev.DevelopKit.Framework.RandomSystem.Runtime;
 
 namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
 {
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public static class LootRoller
     {
         private static readonly Func<LootEntry, double> GetEntryWeight =

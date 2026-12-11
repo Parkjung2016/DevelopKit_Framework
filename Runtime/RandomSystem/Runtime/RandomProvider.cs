@@ -4,6 +4,10 @@ using System.Threading;
 namespace PJDev.DevelopKit.Framework.RandomSystem.Runtime
 {
     /// <summary>공유 난수 생성기와 seed 기반 생성기를 제공합니다.</summary>
+    // Unity 참조 없이 동작하는 어셈블리입니다. 스레드별 난수 상태는 호출 간에 유지합니다.
+#if UNITY_6000_5_OR_NEWER
+#pragma warning disable UAL0010, UAL0013
+#endif
     public static class RandomProvider
     {
         private static long seedCounter = DateTime.UtcNow.Ticks;
@@ -26,4 +30,7 @@ namespace PJDev.DevelopKit.Framework.RandomSystem.Runtime
             return value ^ (value >> 31);
         }
     }
+#if UNITY_6000_5_OR_NEWER
+#pragma warning restore UAL0010, UAL0013
+#endif
 }

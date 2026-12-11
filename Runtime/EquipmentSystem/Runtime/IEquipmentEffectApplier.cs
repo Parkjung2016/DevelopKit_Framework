@@ -9,6 +9,9 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
         void OnUnequipped(int equipSlotIndex, in ItemStack stack, in ItemDefinition definition);
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class NullEquipmentEffectApplier : IEquipmentEffectApplier
     {
         public static readonly NullEquipmentEffectApplier Instance = new();

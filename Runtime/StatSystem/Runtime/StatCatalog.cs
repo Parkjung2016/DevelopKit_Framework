@@ -27,6 +27,9 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
             Current.TryGetDefinition(id, out definition);
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class EmptyStatCatalog : IStatCatalog
     {
         public static readonly EmptyStatCatalog Instance = new();

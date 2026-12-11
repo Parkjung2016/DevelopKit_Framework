@@ -153,11 +153,13 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime.Tests
 
             try
             {
+                player.Build();
                 player.SetFloat("Speed", value);
                 Assert.That(EvaluateRule(player, transition), Is.EqualTo(expected));
             }
             finally
             {
+                player.SetAnimator(null, rebuild: false);
                 Object.DestroyImmediate(owner);
             }
         }
@@ -198,6 +200,7 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime.Tests
 
             try
             {
+                player.Build();
                 player.SetBool("A", false);
                 player.SetBool("B", true);
                 player.SetBool("C", false);
@@ -212,6 +215,7 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime.Tests
             }
             finally
             {
+                player.SetAnimator(null, rebuild: false);
                 Object.DestroyImmediate(owner);
             }
         }
@@ -328,6 +332,7 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime.Tests
             try
             {
                 owner.SetActive(true);
+                player.Build();
 
                 Assert.That(player.Animator, Is.Not.Null);
                 Assert.That(player.Animator.runtimeAnimatorController, Is.Null);
@@ -335,6 +340,7 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime.Tests
             }
             finally
             {
+                player.SetAnimator(null, rebuild: false);
                 Object.DestroyImmediate(owner);
             }
         }

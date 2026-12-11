@@ -4,6 +4,9 @@ using System.Collections.Generic;
 namespace PJDev.DevelopKit.Framework.UISystem.Runtime
 {
     /// <summary>UISystem 기본(Built-in) 레이어·캔버스 구성을 공개합니다.</summary>
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public static class UISystemBuiltIn
     {
         private static readonly BuiltInCanvasGroupInfo[] CanvasGroupsInternal =

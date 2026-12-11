@@ -46,23 +46,20 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
             if (!toContainer.CanAcceptSlot(toSlotIndex, definition))
                 return InventoryChangeResult.Fail(InventoryChangeType.Move, InventoryFailReason.SlotRuleDenied, itemId, primarySlotIndex: fromSlotIndex, secondarySlotIndex: toSlotIndex);
 
-            InventoryChangeResult removeResult = fromContainer.TryTakeItemFromSlot(fromSlotIndex, count);
+            using var transaction = InventoryGroupTransaction.Begin(this, fromContainer, toContainer);
+            InventoryChangeResult addResult = toContainer.TryAddItemToSlot(toSlotIndex, itemId, count, instanceId);
+            if (!addResult.Success)
+                return addResult;
+
+            InventoryChangeResult removeResult = fromContainer.TryTakeItemFromSlot(fromSlotIndex, addResult.ProcessedCount);
             if (!removeResult.Success)
                 return removeResult;
+            if (removeResult.ProcessedCount != addResult.ProcessedCount)
+                return InventoryChangeResult.Fail(InventoryChangeType.Move, InventoryFailReason.NoChange, itemId, count,
+                    primarySlotIndex: fromSlotIndex, secondarySlotIndex: toSlotIndex);
 
-            InventoryChangeResult addResult = instanceId > 0
-                ? toContainer.TryAddItemToSlot(toSlotIndex, itemId, count, instanceId)
-                : toContainer.TryAddItemToSlot(toSlotIndex, itemId, count);
-
-            if (addResult.Success)
-                return addResult.WithSecondaryContainer(toContainerId);
-
-            if (instanceId > 0)
-                fromContainer.TryAddItemToSlot(fromSlotIndex, itemId, removeResult.ProcessedCount, instanceId);
-            else
-                fromContainer.TryAddItemToSlot(fromSlotIndex, itemId, removeResult.ProcessedCount);
-
-            return addResult;
+            transaction.Commit();
+            return addResult.WithSecondaryContainer(toContainerId);
         }
 
         public InventoryChangeResult TrySwapBetween(
@@ -118,19 +115,21 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
                 if (!removeB.Success)
                     return removeB;
 
-                InventoryChangeResult addAtoB = instanceA > 0
-                    ? containerB.TryAddItemToSlot(slotB, itemA, countA, instanceA)
-                    : containerB.TryAddItemToSlot(slotB, itemA, countA);
+                InventoryChangeResult addAtoB = containerB.TryAddItemToSlot(slotB, itemA, countA, instanceA);
 
                 if (!addAtoB.Success)
                     return addAtoB;
+                if (addAtoB.Remainder > 0)
+                    return InventoryChangeResult.Fail(InventoryChangeType.Swap, InventoryFailReason.NoSpace, itemA, countA,
+                        primarySlotIndex: slotA, secondarySlotIndex: slotB);
 
-                InventoryChangeResult addBtoA = instanceB > 0
-                    ? containerA.TryAddItemToSlot(slotA, itemB, countB, instanceB)
-                    : containerA.TryAddItemToSlot(slotA, itemB, countB);
+                InventoryChangeResult addBtoA = containerA.TryAddItemToSlot(slotA, itemB, countB, instanceB);
 
                 if (!addBtoA.Success)
                     return addBtoA;
+                if (addBtoA.Remainder > 0)
+                    return InventoryChangeResult.Fail(InventoryChangeType.Swap, InventoryFailReason.NoSpace, itemB, countB,
+                        primarySlotIndex: slotA, secondarySlotIndex: slotB);
 
                 transaction.Commit();
 

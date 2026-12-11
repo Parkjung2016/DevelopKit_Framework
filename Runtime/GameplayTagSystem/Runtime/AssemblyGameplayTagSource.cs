@@ -6,6 +6,9 @@ using PJDev.DevelopKit.BasicTemplate.Runtime;
 namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
 {
     /// <summary>Assembly의 GameplayTagAttribute를 최초 한 번만 읽어 등록합니다.</summary>
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class AssemblyGameplayTagSource : IGameplayTagSource
     {
         private readonly struct RegisteredTag
@@ -48,9 +51,13 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
                 if (!initialized)
                 {
                     initialized = true;
-                    Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
-                    for (int i = 0; i < assemblies.Length; i++)
-                        AddAssembly(assemblies[i]);
+#if UNITY_6000_5_OR_NEWER
+                    var assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
+#else
+                    var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+#endif
+                    foreach (Assembly assembly in assemblies)
+                        AddAssembly(assembly);
 
                     RebuildSnapshot();
                 }

@@ -13,6 +13,9 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
         public List<string> Labels { get; } = new();
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class UISystemEditorCanvasGroups
     {
         public static event Action CanvasGroupsChanged;

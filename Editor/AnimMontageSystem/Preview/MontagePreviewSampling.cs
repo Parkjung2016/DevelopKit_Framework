@@ -5,6 +5,10 @@ using UnityEngine;
 namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 {
     [InitializeOnLoad]
+    // 플레이 모드 전환과 에디터 종료 시 샘플러가 그래프를 정리합니다.
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class MontagePreviewSampling
     {
         private static readonly MontagePreviewBlendSampler BlendSampler = new();

@@ -5,6 +5,9 @@ using System.Diagnostics;
 namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
 {
     [DebuggerDisplay("{TagName,nq}")]
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class GameplayTagDefinition
     {
         public static GameplayTagDefinition NoneTagDefinition { get; } = new();

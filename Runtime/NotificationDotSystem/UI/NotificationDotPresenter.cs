@@ -14,7 +14,10 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.UI
     }
 
     /// <summary>알림 키와 표시할 프리팹을 연결합니다.</summary>
-    internal static class NotificationDotViews
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
+    internal static partial class NotificationDotViews
     {
         private sealed class Registration : IDisposable
         {
@@ -268,6 +271,8 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.UI
 
         private void OnDestroy()
         {
+            NotificationDotViews.Changed -= Refresh;
+            Unsubscribe();
             if (viewInstance != null && gameObject.activeInHierarchy)
                 ReleaseView();
             else
@@ -295,7 +300,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.UI
 
         private void Refresh()
         {
-            if (!isActiveAndEnabled || !gameObject.activeInHierarchy)
+            if (this == null || !isActiveAndEnabled || !gameObject.activeInHierarchy)
                 return;
 
             targets ??= Array.Empty<NotificationDotTarget>();

@@ -5,7 +5,10 @@ using UnityEngine;
 
 namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 {
-    internal static class MontageRootMotionPreviewUtility
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
+    internal static partial class MontageRootMotionPreviewUtility
     {
         private const float EvaluationStep = 1f / 60f;
 
@@ -388,6 +391,9 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             public bool LockRootPositionXZ { get; }
             public bool KeepOriginalPositionXZ { get; }
         }
+#if UNITY_6000_5_OR_NEWER
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
         private sealed class RootMotionCurves
         {
             public static readonly RootMotionCurves Empty = new();

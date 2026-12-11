@@ -6,7 +6,10 @@ using UnityEngine.UIElements;
 namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
 {
     /// <summary>Gameplay Tag 에디터의 UIElements 스타일을 불러와 적용합니다.</summary>
-    internal static class GameplayTagEditorStyleSheet
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
+    internal static partial class GameplayTagEditorStyleSheet
     {
         private static StyleSheet cachedSheet;
 

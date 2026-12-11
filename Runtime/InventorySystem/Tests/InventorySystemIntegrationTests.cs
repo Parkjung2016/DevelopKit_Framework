@@ -1,5 +1,7 @@
 ﻿using NUnit.Framework;
 using PJDev.DevelopKit.Framework.InventorySystem.Runtime;
+using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 
 namespace PJDev.DevelopKit.Framework.InventorySystem.Tests
@@ -8,23 +10,36 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Tests
     public sealed class InventorySystemIntegrationTests
     {
         private GameObject host;
+        private readonly List<ScriptableObject> setupAssets = new();
 
         [TearDown]
         public void TearDown()
         {
             if (host != null)
+            {
+                if (host.TryGetComponent(out ObjectInventorySystem system))
+                {
+                    // Edit Mode에서는 런타임 OnDestroy가 실행되지 않을 수 있습니다.
+                    typeof(ObjectInventorySystem).GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .Invoke(system, null);
+                }
                 Object.DestroyImmediate(host);
+            }
+
+            foreach (ScriptableObject asset in setupAssets)
+                Object.DestroyImmediate(asset);
+            setupAssets.Clear();
         }
 
         [Test]
         public void Initialize_FromSetup_RegistersAllContainerConfigs()
         {
-            InventorySetupSO setup = ScriptableObject.CreateInstance<InventorySetupSO>();
-            InventoryConfigSO mainConfig = ScriptableObject.CreateInstance<InventoryConfigSO>();
+            InventorySetupSO setup = CreateSetupAsset<InventorySetupSO>();
+            InventoryConfigSO mainConfig = CreateSetupAsset<InventoryConfigSO>();
             mainConfig.ContainerId = "main";
             mainConfig.SlotCount = 8;
 
-            InventoryConfigSO equipmentConfig = ScriptableObject.CreateInstance<InventoryConfigSO>();
+            InventoryConfigSO equipmentConfig = CreateSetupAsset<InventoryConfigSO>();
             equipmentConfig.ContainerId = "equipment";
             equipmentConfig.Kind = (ContainerKind)InventoryTestValues.EquipmentKind;
             equipmentConfig.SlotCount = 4;
@@ -47,7 +62,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Tests
         [Test]
         public void Initialize_FromSetupWithEmptyConfigs_UsesDefaultMainContainer()
         {
-            InventorySetupSO setup = ScriptableObject.CreateInstance<InventorySetupSO>();
+            InventorySetupSO setup = CreateSetupAsset<InventorySetupSO>();
             setup.ContainerConfigs = System.Array.Empty<InventoryConfigSO>();
 
             host = new GameObject("InventorySystemTest");
@@ -57,6 +72,13 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Tests
             Assert.AreEqual(1, system.Group.Containers.Count);
             Assert.AreEqual("main", system.ContainerId);
             Assert.AreEqual(20, system.SlotCount);
+        }
+
+        private T CreateSetupAsset<T>() where T : ScriptableObject
+        {
+            T asset = ScriptableObject.CreateInstance<T>();
+            setupAssets.Add(asset);
+            return asset;
         }
     }
 }

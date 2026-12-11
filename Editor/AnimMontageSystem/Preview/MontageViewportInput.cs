@@ -7,6 +7,10 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
     /// <summary>
     /// Scene View style preview navigation input (RMB Fly + WASD, Orbit, Pan, Zoom).
     /// </summary>
+    // 뷰포트가 닫힐 때 입력 상태와 EditorApplication 구독을 함께 정리합니다.
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class MontageViewportInput
     {
         private static readonly int ViewportControlHash = "MontageViewportControl".GetHashCode();

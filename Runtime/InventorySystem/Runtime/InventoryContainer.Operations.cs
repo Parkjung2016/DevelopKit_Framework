@@ -243,11 +243,15 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
             if (!TryGetDefinition(itemId, out ItemDefinition definition))
                 return Fail(InventoryChangeType.Move, InventoryFailReason.DefinitionNotFound, itemId, primarySlotIndex: fromSlotIndex, secondarySlotIndex: toSlotIndex, totalItemCountBefore: totalBefore);
 
-            if (!toSlotBefore.IsEmpty && toSlotBefore.ItemId == itemId && !CanAcceptSlot(toSlotIndex, definition))
+            if (!CanAcceptSlot(toSlotIndex, definition))
                 return Fail(InventoryChangeType.Move, InventoryFailReason.SlotRuleDenied, itemId, primarySlotIndex: fromSlotIndex, secondarySlotIndex: toSlotIndex, totalItemCountBefore: totalBefore);
 
-            if (toSlotBefore.IsEmpty && !CanAcceptSlot(toSlotIndex, definition))
-                return Fail(InventoryChangeType.Move, InventoryFailReason.SlotRuleDenied, itemId, primarySlotIndex: fromSlotIndex, secondarySlotIndex: toSlotIndex, totalItemCountBefore: totalBefore);
+            if (UsesCustomSlotRule && RequiresSwap(slots[fromSlotIndex], toSlotBefore, definition))
+            {
+                InventoryFailReason reason = GetSlotTransferDenial(toSlotBefore, fromSlotIndex);
+                if (reason != InventoryFailReason.None)
+                    return Fail(InventoryChangeType.Swap, reason, itemId, primarySlotIndex: fromSlotIndex, secondarySlotIndex: toSlotIndex, totalItemCountBefore: totalBefore);
+            }
 
             InventoryChangeType changeType = !toSlotBefore.IsEmpty && toSlotBefore.ItemId != itemId
                 ? InventoryChangeType.Swap
@@ -294,6 +298,15 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
 
             if (slotIndexA == slotIndexB || (slots[slotIndexA].IsEmpty && slots[slotIndexB].IsEmpty))
                 return Fail(InventoryChangeType.Swap, InventoryFailReason.NoChange, primarySlotIndex: slotIndexA, secondarySlotIndex: slotIndexB);
+
+            if (UsesCustomSlotRule)
+            {
+                InventoryFailReason reason = GetSlotTransferDenial(slots[slotIndexA], slotIndexB);
+                if (reason == InventoryFailReason.None)
+                    reason = GetSlotTransferDenial(slots[slotIndexB], slotIndexA);
+                if (reason != InventoryFailReason.None)
+                    return Fail(InventoryChangeType.Swap, reason, primarySlotIndex: slotIndexA, secondarySlotIndex: slotIndexB);
+            }
 
             int itemId = slots[slotIndexA].ItemId;
             int totalBefore = itemId > 0 ? GetItemCount(itemId) : 0;

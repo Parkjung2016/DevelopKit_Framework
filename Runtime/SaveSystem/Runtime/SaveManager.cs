@@ -113,9 +113,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
 
             try
             {
-                return storage.Delete(normalizedSlotId)
-                    ? SaveResult.Success(normalizedSlotId)
-                    : SaveResult.Failure(SaveError.SlotNotFound, normalizedSlotId);
+                return GetDeleteResult(normalizedSlotId, storage.Delete(normalizedSlotId));
             }
             catch (Exception exception)
             {
@@ -200,9 +198,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
         {
             try
             {
-                return storage.Write(normalizedSlotId, fileBytes)
-                    ? SaveResult.Success(normalizedSlotId)
-                    : SaveResult.Failure(SaveError.WriteFailed, normalizedSlotId);
+                return GetWriteResult(normalizedSlotId, storage.Write(normalizedSlotId, fileBytes));
             }
             catch (Exception exception)
             {
@@ -212,6 +208,12 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
                     exception.Message);
             }
         }
+
+        private static SaveResult GetDeleteResult(string slotId, bool deleted) =>
+            deleted ? SaveResult.Success(slotId) : SaveResult.Failure(SaveError.SlotNotFound, slotId);
+
+        private static SaveResult GetWriteResult(string slotId, bool written) =>
+            written ? SaveResult.Success(slotId) : SaveResult.Failure(SaveError.WriteFailed, slotId);
 
         private LoadResult<byte[]> DecodeReadResult(
             string normalizedSlotId,

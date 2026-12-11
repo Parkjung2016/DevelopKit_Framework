@@ -100,9 +100,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
                     ? await asyncStorage.DeleteAsync(normalizedSlotId, cancellationToken)
                     : storage.Delete(normalizedSlotId);
 
-                return deleted
-                    ? SaveResult.Success(normalizedSlotId)
-                    : SaveResult.Failure(SaveError.SlotNotFound, normalizedSlotId);
+                return GetDeleteResult(normalizedSlotId, deleted);
             }
             catch (OperationCanceledException)
             {
@@ -128,9 +126,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
                     ? await asyncStorage.WriteAsync(normalizedSlotId, fileBytes, cancellationToken)
                     : storage.Write(normalizedSlotId, fileBytes);
 
-                return written
-                    ? SaveResult.Success(normalizedSlotId)
-                    : SaveResult.Failure(SaveError.WriteFailed, normalizedSlotId);
+                return GetWriteResult(normalizedSlotId, written);
             }
             catch (OperationCanceledException)
             {

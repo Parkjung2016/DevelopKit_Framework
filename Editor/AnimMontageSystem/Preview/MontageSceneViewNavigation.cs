@@ -4,6 +4,9 @@ using UnityEngine;
 
 namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 {
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class MontageSceneViewNavigation
     {
         private const string GridHalfSizePrefKey = "PJDev.AnimMontage.Editor.PreviewGridHalfSize";

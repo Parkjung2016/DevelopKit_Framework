@@ -314,7 +314,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Tests
                 NotificationDots.SetActive(TestNotification.Inbox, true);
                 NotificationDots.SetActive(TestNotification.Reward, true);
 
-                NotificationDotPresenter presenter = root.AddComponent<NotificationDotPresenter>();
+                NotificationDotPresenter presenter = CreatePresenter(root, spawnPoint);
                 presenter.SetTargets(new[]
                 {
                     NotificationDotTarget.Create(TestNotification.Inbox, priority: 10),
@@ -327,6 +327,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Tests
             }
             finally
             {
+                DisablePresenter(root);
                 highRegistration?.Dispose();
                 lowRegistration?.Dispose();
                 UnityEngine.Object.DestroyImmediate(root);
@@ -348,7 +349,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Tests
             try
             {
                 registration = NotificationDotViews.Register(TestNotification.Inbox, prefab);
-                NotificationDotPresenter presenter = root.AddComponent<NotificationDotPresenter>();
+                NotificationDotPresenter presenter = CreatePresenter(root, spawnPoint);
                 presenter.SetTargets(new[]
                 {
                     NotificationDotTarget.Create(TestNotification.Inbox)
@@ -365,14 +366,17 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Tests
                 Assert.That(spawnPoint.childCount, Is.EqualTo(1));
                 Assert.That(spawnPoint.GetChild(0).gameObject, Is.SameAs(firstInstance));
 
-                Assert.DoesNotThrow(() => root.SetActive(false));
+                root.SetActive(false);
+                Assert.DoesNotThrow(() => InvokePresenterLifecycle(presenter, "OnDisable"));
                 Assert.That(presenter.HasVisibleDot, Is.False);
-                Assert.DoesNotThrow(() => root.SetActive(true));
+                root.SetActive(true);
+                Assert.DoesNotThrow(() => InvokePresenterLifecycle(presenter, "OnEnable"));
                 Assert.That(spawnPoint.GetChild(0).gameObject, Is.SameAs(firstInstance));
                 Assert.That(presenter.HasVisibleDot, Is.True);
             }
             finally
             {
+                DisablePresenter(root);
                 registration?.Dispose();
                 UnityEngine.Object.DestroyImmediate(root);
                 UnityEngine.Object.DestroyImmediate(prefab);
@@ -386,6 +390,29 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Tests
 
             Assert.That(system.GetCount("Menu/Mail/Inbox"), Is.EqualTo(2));
             Assert.That(system.GetCount("Menu/Mail"), Is.EqualTo(2));
+        }
+
+        private static NotificationDotPresenter CreatePresenter(GameObject root, Transform spawnPoint)
+        {
+            var presenter = root.AddComponent<NotificationDotPresenter>();
+            using var serialized = new UnityEditor.SerializedObject(presenter);
+            serialized.FindProperty("spawnPoint").objectReferenceValue = spawnPoint;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return presenter;
+        }
+
+        private static void InvokePresenterLifecycle(NotificationDotPresenter presenter, string method)
+        {
+            // Edit Mode 테스트에서는 런타임 MonoBehaviour 콜백이 자동으로 실행되지 않습니다.
+            typeof(NotificationDotPresenter).GetMethod(method,
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(presenter, null);
+        }
+
+        private static void DisablePresenter(GameObject root)
+        {
+            if (root.TryGetComponent(out NotificationDotPresenter presenter))
+                InvokePresenterLifecycle(presenter, "OnDisable");
         }
     }
 }

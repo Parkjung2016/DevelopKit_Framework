@@ -88,6 +88,9 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
             ItemInstanceQueries.TryGet(Current, instanceId, itemId, out data);
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class NullItemInstanceStore : IItemInstanceStore
     {
         public static readonly NullItemInstanceStore Instance = new();

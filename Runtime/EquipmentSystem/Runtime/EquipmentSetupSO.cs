@@ -156,6 +156,9 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 #endif
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class NullEquipmentProfileSource : IEquipmentItemProfileSource
     {
         public static readonly NullEquipmentProfileSource Instance = new();

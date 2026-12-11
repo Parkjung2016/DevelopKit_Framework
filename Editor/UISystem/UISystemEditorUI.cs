@@ -9,6 +9,9 @@ using UnityEngine.UIElements;
 
 namespace PJDev.DevelopKit.Framework.Editors.UISystem
 {
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class UISystemEditorUI
     {
         private const float DefaultDetailSizeWindow = 420f;

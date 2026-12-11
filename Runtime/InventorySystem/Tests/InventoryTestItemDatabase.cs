@@ -3,6 +3,9 @@ using PJDev.DevelopKit.Framework.InventorySystem.Runtime;
 
 namespace PJDev.DevelopKit.Framework.InventorySystem.Tests
 {
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public sealed class InventoryTestItemDatabase : IItemDatabase
     {
         public static readonly InventoryTestItemDatabase Shared = CreateSeeded();

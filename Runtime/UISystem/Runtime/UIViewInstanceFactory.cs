@@ -20,19 +20,10 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
             if (entry == null)
                 return null;
 
-            if (entry.AllowMultipleInstances)
-            {
-                if (entry.UsePooling
-                    && UIViewInstanceCache.TryGetIdleDuplicate(duplicatePoolsByViewId, entry.ViewId, out UIViewBase idle))
-                    return idle;
-
-                return CreateInstance(entry, parent, instancesById, duplicatePoolsByViewId, trackSingleton: false);
-            }
-
-            if (UIViewInstanceCache.TryGetAlive(instancesById, entry.ViewId, out UIViewBase existing))
+            if (TryGetExisting(entry, instancesById, duplicatePoolsByViewId, out UIViewBase existing))
                 return existing;
 
-            return CreateInstance(entry, parent, instancesById, duplicatePoolsByViewId, trackSingleton: true);
+            return CreateInstance(entry, parent, instancesById, duplicatePoolsByViewId);
         }
 
 #if UNITASK_INSTALLED
@@ -46,43 +37,46 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
             if (entry == null)
                 return null;
 
-            if (entry.AllowMultipleInstances)
-            {
-                if (entry.UsePooling
-                    && UIViewInstanceCache.TryGetIdleDuplicate(duplicatePoolsByViewId, entry.ViewId, out UIViewBase idle))
-                    return idle;
-
-                cancellationToken.ThrowIfCancellationRequested();
-                return await CreateInstanceAsync(entry, parent, instancesById, duplicatePoolsByViewId, trackSingleton: false, cancellationToken);
-            }
-
-            if (UIViewInstanceCache.TryGetAlive(instancesById, entry.ViewId, out UIViewBase existing))
+            if (TryGetExisting(entry, instancesById, duplicatePoolsByViewId, out UIViewBase existing))
                 return existing;
 
             cancellationToken.ThrowIfCancellationRequested();
-            return await CreateInstanceAsync(entry, parent, instancesById, duplicatePoolsByViewId, trackSingleton: true, cancellationToken);
+            return await CreateInstanceAsync(entry, parent, instancesById, duplicatePoolsByViewId, cancellationToken);
         }
 #endif
+
+        private static bool TryGetExisting(
+            UIViewCatalogEntry entry,
+            Dictionary<string, UIViewBase> instancesById,
+            Dictionary<string, List<UIViewBase>> duplicatePoolsByViewId,
+            out UIViewBase instance)
+        {
+            if (!entry.AllowMultipleInstances)
+                return UIViewInstanceCache.TryGetAlive(instancesById, entry.ViewId, out instance);
+
+            instance = null;
+            return entry.UsePooling &&
+                   UIViewInstanceCache.TryGetIdleDuplicate(duplicatePoolsByViewId, entry.ViewId, out instance);
+        }
 
         private static UIViewBase CreateInstance(
             UIViewCatalogEntry entry,
             RectTransform parent,
             Dictionary<string, UIViewBase> instancesById,
-            Dictionary<string, List<UIViewBase>> duplicatePoolsByViewId,
-            bool trackSingleton)
+            Dictionary<string, List<UIViewBase>> duplicatePoolsByViewId)
         {
             if (entry.UseAddressable)
             {
                 GameObject instanceObject = AddressableManager.Instance.Instantiate(entry.AddressableKey, parent);
                 return RegisterAddressableInstance(
-                    instanceObject, entry, instancesById, duplicatePoolsByViewId, trackSingleton);
+                    instanceObject, entry, instancesById, duplicatePoolsByViewId);
             }
 
             if (!entry.HasPrefab)
                 return null;
 
             UIViewBase instance = Object.Instantiate(entry.Prefab, parent);
-            return RegisterInstance(instance, entry, instancesById, duplicatePoolsByViewId, trackSingleton);
+            return RegisterInstance(instance, entry, instancesById, duplicatePoolsByViewId);
         }
 
 #if UNITASK_INSTALLED
@@ -91,7 +85,6 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
             RectTransform parent,
             Dictionary<string, UIViewBase> instancesById,
             Dictionary<string, List<UIViewBase>> duplicatePoolsByViewId,
-            bool trackSingleton,
             CancellationToken cancellationToken)
         {
             if (entry.UseAddressable)
@@ -101,14 +94,14 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
                     .WithCancellation(cancellationToken);
 
                 return RegisterAddressableInstance(
-                    instanceObject, entry, instancesById, duplicatePoolsByViewId, trackSingleton);
+                    instanceObject, entry, instancesById, duplicatePoolsByViewId);
             }
 
             if (!entry.HasPrefab)
                 return null;
 
             UIViewBase instance = Object.Instantiate(entry.Prefab, parent);
-            return RegisterInstance(instance, entry, instancesById, duplicatePoolsByViewId, trackSingleton);
+            return RegisterInstance(instance, entry, instancesById, duplicatePoolsByViewId);
         }
 #endif
 
@@ -116,8 +109,7 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
             GameObject instanceObject,
             UIViewCatalogEntry entry,
             Dictionary<string, UIViewBase> instancesById,
-            Dictionary<string, List<UIViewBase>> duplicatePoolsByViewId,
-            bool trackSingleton)
+            Dictionary<string, List<UIViewBase>> duplicatePoolsByViewId)
         {
             if (instanceObject == null)
                 return null;
@@ -130,22 +122,21 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
                 return null;
             }
 
-            return RegisterInstance(instance, entry, instancesById, duplicatePoolsByViewId, trackSingleton);
+            return RegisterInstance(instance, entry, instancesById, duplicatePoolsByViewId);
         }
 
         private static UIViewBase RegisterInstance(
             UIViewBase instance,
             UIViewCatalogEntry entry,
             Dictionary<string, UIViewBase> instancesById,
-            Dictionary<string, List<UIViewBase>> duplicatePoolsByViewId,
-            bool trackSingleton)
+            Dictionary<string, List<UIViewBase>> duplicatePoolsByViewId)
         {
             if (instance == null)
                 return null;
 
             instance.SetCatalogViewId(entry.ViewId);
 
-            if (trackSingleton)
+            if (!entry.AllowMultipleInstances)
             {
                 instance.SetDuplicateDisplayIndex(0);
                 instance.name = entry.ViewId;

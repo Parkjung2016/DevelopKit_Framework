@@ -9,19 +9,7 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         private static void RegisterLegacyPlayModeCleanup()
         {
-            FrameworkPlayModeCleanup.Register(ResetPlayModeStatics);
-        }
-
-        private static void ResetPlayModeStatics()
-        {
-            isInitialized = false;
-            hasBeenReloaded = false;
-            currentGeneration = 0;
-            indexRemapsByGeneration.Clear();
-            tagDefinitionsByName?.Clear();
-            tagDefinitions = null;
-            tagLookUpTable = null;
-            tags = null;
+            FrameworkPlayModeCleanup.Register(ResetInitializationState);
         }
     }
 }

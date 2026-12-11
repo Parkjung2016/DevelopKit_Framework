@@ -7,6 +7,9 @@ using UnityEditor;
 
 namespace PJDev.DevelopKit.Framework.Editors.StatSystem
 {
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class StatEnumScriptGenerator
     {
         public const string GeneratedEnumPath =

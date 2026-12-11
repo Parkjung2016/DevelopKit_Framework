@@ -22,6 +22,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         [SerializeField] private UnityEngine.Object owner = null;
         private IInputActionCollection2 inputActions;
         private AbilityInputBridgeSO runtimeInputBridge;
+        private bool isShuttingDown;
 
         public event Action<AbilityContext> OnAbilityActivated;
         public event Action<AbilityContext> OnAbilityEnded;
@@ -81,29 +82,31 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 
         public void Shutdown()
         {
-            if (!IsInitialized)
+            if (!IsInitialized || isShuttingDown)
                 return;
 
-            runtimeInputBridge?.Unbind();
-            EndAllAbilities();
-
-            foreach (AbilitySO ability in abilities.Values)
+            isShuttingDown = true;
+            try
             {
-                ability.Unregister();
-                if (ability != null)
-                    Destroy(ability);
+                runtimeInputBridge?.Unbind();
+                EndAllAbilities();
+
+                foreach (AbilitySO ability in CaptureAbilities())
+                    TryRemoveAbility(ability);
+
+                if (runtimeInputBridge != null)
+                    Destroy(runtimeInputBridge);
+
+                runtimeInputBridge = null;
+                owner = null;
+                IsInitialized = false;
+                OnAbilityActivated = null;
+                OnAbilityEnded = null;
             }
-
-            abilities.Clear();
-
-            if (runtimeInputBridge != null)
-                Destroy(runtimeInputBridge);
-
-            runtimeInputBridge = null;
-            owner = null;
-            IsInitialized = false;
-            OnAbilityActivated = null;
-            OnAbilityEnded = null;
+            finally
+            {
+                isShuttingDown = false;
+            }
         }
 
         /// <summary>
@@ -118,7 +121,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 
         public bool TryGiveAbility(AbilitySO abilityAsset)
         {
-            if (abilityAsset == null || !abilityAsset.AbilityTag.IsValid)
+            if (isShuttingDown || abilityAsset == null || !abilityAsset.AbilityTag.IsValid)
                 return false;
             if (abilities.ContainsKey(abilityAsset.AbilityTag))
                 return false;
@@ -139,7 +142,11 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
                 return false;
 
             if (ability.IsActive)
+            {
                 EndAbility(ability);
+                if (!abilities.TryGetValue(abilityTag, out AbilitySO current) || !ReferenceEquals(current, ability))
+                    return true;
+            }
 
             abilities.Remove(abilityTag);
             ability.Unregister();
@@ -194,11 +201,21 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 
         public void EndAllAbilities()
         {
-            foreach (AbilitySO ability in abilities.Values)
+            // 종료 콜백에서 등록된 Ability를 제거해도 순회가 끊기지 않게 합니다.
+            foreach (AbilitySO ability in CaptureAbilities())
             {
-                if (ability.IsActive)
-                    EndAbility(ability);
+                EndAbility(ability);
             }
+        }
+
+        private AbilitySO[] CaptureAbilities()
+        {
+            if (abilities.Count == 0)
+                return Array.Empty<AbilitySO>();
+
+            var snapshot = new AbilitySO[abilities.Count];
+            abilities.Values.CopyTo(snapshot, 0);
+            return snapshot;
         }
 
         public bool CanActivateAbility(AbilitySO ability, StatCollection targetStatCollection = null)
@@ -259,7 +276,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
             out AbilityContext context)
         {
             context = default;
-            if (!IsInitialized || ability == null || ability.IsActive)
+            if (!IsInitialized || isShuttingDown || ability == null || ability.IsActive)
                 return false;
 
             if (tags != null && tags.Container.HasAny(ability.BlockedByTags))

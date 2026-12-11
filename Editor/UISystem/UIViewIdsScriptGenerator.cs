@@ -11,6 +11,9 @@ using UnityEngine.UIElements;
 namespace PJDev.DevelopKit.Framework.Editors.UISystem
 {
     /// <summary>UIViewCatalog 등록 목록에서 ViewId const C# 코드를 생성합니다.</summary>
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class UIViewIdsScriptGenerator
     {
         private const string GeneratedDirectory =

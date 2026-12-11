@@ -14,6 +14,9 @@
         bool TryGetByItemId(int itemId, out EquipmentVisualRecord record);
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class NullEquipmentVisualDataSource : IEquipmentVisualDataSource
     {
         public static readonly NullEquipmentVisualDataSource Instance = new();

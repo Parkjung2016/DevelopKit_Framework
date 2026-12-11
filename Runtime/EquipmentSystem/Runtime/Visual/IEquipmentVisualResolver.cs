@@ -13,6 +13,9 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             out EquipmentVisualDefinition visual);
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class NullEquipmentVisualResolver : IEquipmentVisualResolver
     {
         public static readonly NullEquipmentVisualResolver Instance = new();

@@ -244,7 +244,6 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
                 source.RegisterTags(context);
 
             FinishInitialization(context);
-            isInitialized = true;
             hasBeenReloaded = true;
         }
 

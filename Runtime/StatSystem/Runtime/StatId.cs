@@ -39,6 +39,9 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
         public static bool operator !=(StatId left, StatId right) => !left.Equals(right);
     }
 
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class EnumStatIdCache<TEnum> where TEnum : struct, Enum
     {
         private static readonly Dictionary<TEnum, StatId> Ids = Build();

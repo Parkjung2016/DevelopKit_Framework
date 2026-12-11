@@ -4,7 +4,10 @@ using UnityEngine.UIElements;
 
 namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 {
-    internal static class AnimMontageEditorStyleSheet
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
+    internal static partial class AnimMontageEditorStyleSheet
     {
         private static StyleSheet cached;
 

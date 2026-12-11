@@ -104,9 +104,6 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             if (!equipmentContainer.TryGetSlot(equipSlotB, out InventorySlot slotB))
                 return InventoryChangeResult.Fail(InventoryChangeType.Swap, InventoryFailReason.InvalidSlotIndex, primarySlotIndex: equipSlotA, secondarySlotIndex: equipSlotB);
 
-            if (!CanSwapEquippedSlots(equipmentContainer, equipSlotA, slotA, equipSlotB, slotB, out InventoryFailReason denyReason))
-                return InventoryChangeResult.Fail(InventoryChangeType.Swap, denyReason, primarySlotIndex: equipSlotA, secondarySlotIndex: equipSlotB);
-
             ItemStack previousA = slotA.Stack;
             ItemStack previousB = slotB.Stack;
 
@@ -132,47 +129,5 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             return result;
         }
 
-        private bool CanSwapEquippedSlots(
-            InventoryContainer equipmentContainer,
-            int equipSlotA,
-            in InventorySlot slotA,
-            int equipSlotB,
-            in InventorySlot slotB,
-            out InventoryFailReason reason)
-        {
-            reason = InventoryFailReason.None;
-
-            if (!slotA.IsEmpty)
-            {
-                if (!group.ItemDatabase.TryGetDefinition(slotA.Stack.ItemId, out ItemDefinition definitionA))
-                {
-                    reason = InventoryFailReason.DefinitionNotFound;
-                    return false;
-                }
-
-                if (!equipmentContainer.CanAcceptSlot(equipSlotB, definitionA))
-                {
-                    reason = InventoryFailReason.SlotRuleDenied;
-                    return false;
-                }
-            }
-
-            if (!slotB.IsEmpty)
-            {
-                if (!group.ItemDatabase.TryGetDefinition(slotB.Stack.ItemId, out ItemDefinition definitionB))
-                {
-                    reason = InventoryFailReason.DefinitionNotFound;
-                    return false;
-                }
-
-                if (!equipmentContainer.CanAcceptSlot(equipSlotA, definitionB))
-                {
-                    reason = InventoryFailReason.SlotRuleDenied;
-                    return false;
-                }
-            }
-
-            return true;
-        }
     }
 }
