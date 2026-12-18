@@ -71,7 +71,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
             if (registerGlobalCatalogs)
                 databaseSetup?.RegisterGlobals();
 
-            RebuildGroup(resolvedSetup.CreateContainerConfigs(), router);
+            RebuildGroup(resolvedSetup, router);
 
             if (instanceFactory != null)
                 group.ItemInstanceFactory = instanceFactory;
@@ -109,7 +109,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
 
         private void Awake()
         {
-            if (setup != null)
+            if (setup != null && !IsInitialized)
                 Initialize();
         }
 
@@ -369,25 +369,15 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
         public float GetTotalWeight() => Primary?.GetTotalWeight() ?? 0f;
 
         private void RebuildGroup(
-            IReadOnlyList<InventoryContainerConfig> containerConfigs,
+            InventorySetupSO setupAsset,
             IItemContainerRouter router)
         {
             DisposeGroup();
             group = new InventoryGroup(itemDatabase: null, router);
 
-            IReadOnlyList<InventoryContainerConfig> configs = containerConfigs;
-            if (configs == null || configs.Count == 0)
-            {
-                if (setup != null)
-                    configs = setup.CreateContainerConfigs();
-            }
-
-            if (configs == null || configs.Count == 0)
-            {
+            InventoryContainerConfig[] configs = setupAsset.CreateContainerConfigs();
+            if (configs.Length == 0)
                 CDebug.LogWarning("ObjectInventorySystem : no container configs. Using default main container.");
-                InventorySessionBuilder.RegisterContainers(group, Array.Empty<InventoryContainerConfig>(), out primaryContainer);
-                return;
-            }
 
             InventorySessionBuilder.RegisterContainers(group, configs, out primaryContainer);
         }

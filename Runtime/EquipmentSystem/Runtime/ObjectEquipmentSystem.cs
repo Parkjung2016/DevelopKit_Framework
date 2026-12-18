@@ -11,6 +11,8 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
     {
         [SerializeField] private ObjectInventorySystem inventory;
         [SerializeField] private EquipmentSetupSO setup;
+        [Tooltip("Optional. Searches this character's hierarchy when Inventory is not assigned.")]
+        [SerializeField] private Transform characterRoot;
 
         private EquipmentSystem equipment;
 
@@ -30,18 +32,23 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
         {
             ReleaseRuntime();
 
-            ObjectInventorySystem resolvedInventory = inventorySystem ?? inventory;
-            EquipmentSetupSO resolvedSetup = setupAsset ?? setup;
-
-            if (resolvedInventory == null || !resolvedInventory.IsInitialized)
-            {
-                CDebug.LogWarning("ObjectEquipmentSystem : initialized ObjectInventorySystem is required.");
-                return;
-            }
+            ObjectInventorySystem resolvedInventory = inventorySystem != null
+                ? inventorySystem
+                : inventory != null ? inventory : FindInventory();
+            EquipmentSetupSO resolvedSetup = setupAsset != null ? setupAsset : setup;
 
             if (resolvedSetup == null)
             {
                 CDebug.LogWarning("ObjectEquipmentSystem : EquipmentSetupSO is required.");
+                return;
+            }
+
+            if (resolvedInventory != null && !resolvedInventory.IsInitialized && resolvedInventory.Setup != null)
+                resolvedInventory.Initialize();
+
+            if (resolvedInventory == null || !resolvedInventory.IsInitialized)
+            {
+                CDebug.LogWarning("ObjectEquipmentSystem : initialized ObjectInventorySystem is required.");
                 return;
             }
 
@@ -107,8 +114,18 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 
         private void Start()
         {
-            if (inventory != null && setup != null && equipment == null)
+            if (setup != null && equipment == null)
                 Initialize();
+        }
+
+        private ObjectInventorySystem FindInventory()
+        {
+            if (TryGetComponent(out ObjectInventorySystem local))
+                return local;
+
+            return characterRoot != null
+                ? characterRoot.GetComponentInChildren<ObjectInventorySystem>(true)
+                : this.GetComponentInHierarchy<ObjectInventorySystem>(true);
         }
 
         private InventoryChangeResult Complete(InventoryChangeResult result)

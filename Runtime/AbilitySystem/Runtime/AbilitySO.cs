@@ -8,8 +8,13 @@ using UnityEngine.InputSystem;
 namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 {
     /// <summary>실행 조건, 비용, 효과와 사용자 동작을 정의하는 Ability 에셋입니다.</summary>
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public abstract class AbilitySO : ScriptableObject
     {
+        private static readonly List<AbilityCostGroup> NoCosts = new(0);
+
         [SerializeField] private GameplayTag abilityTag = default;
         [SerializeField] private GameplayTagContainer blockedByTags = new();
         [SerializeField] private bool activateWhenGranted = false;
@@ -192,7 +197,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         private void BuildCostGroups()
         {
             int capacity = statCosts?.Count ?? 0;
-            costGroups = new List<AbilityCostGroup>(capacity);
+            List<AbilityCostGroup> groups = null;
 
             for (int i = 0; i < capacity; i++)
             {
@@ -200,10 +205,11 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
                 if (cost == null || !cost.HasCost)
                     continue;
 
+                groups ??= new List<AbilityCostGroup>(capacity);
                 int groupIndex = -1;
-                for (int j = 0; j < costGroups.Count; j++)
+                for (int j = 0; j < groups.Count; j++)
                 {
-                    if (costGroups[j].StatId.Equals(cost.StatId))
+                    if (groups[j].StatId.Equals(cost.StatId))
                     {
                         groupIndex = j;
                         break;
@@ -211,15 +217,17 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
                 }
 
                 AbilityCostGroup group = groupIndex >= 0
-                    ? costGroups[groupIndex]
+                    ? groups[groupIndex]
                     : new AbilityCostGroup(cost.StatId);
                 group.Add(cost);
 
                 if (groupIndex >= 0)
-                    costGroups[groupIndex] = group;
+                    groups[groupIndex] = group;
                 else
-                    costGroups.Add(group);
+                    groups.Add(group);
             }
+
+            costGroups = groups ?? NoCosts;
         }
 
         private struct AbilityCostGroup

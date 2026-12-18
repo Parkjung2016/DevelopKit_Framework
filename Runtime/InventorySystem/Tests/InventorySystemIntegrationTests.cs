@@ -60,6 +60,22 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Tests
         }
 
         [Test]
+        public void Awake_AfterExplicitInitialize_KeepsExistingGroup()
+        {
+            InventorySetupSO setup = CreateSetupAsset<InventorySetupSO>();
+            setup.ContainerConfigs = new[] { CreateSetupAsset<InventoryConfigSO>() };
+            host = new GameObject("InventorySystemTest");
+            var system = host.AddComponent<ObjectInventorySystem>();
+            system.Initialize(setup, registerGlobalCatalogs: false);
+            InventoryGroup originalGroup = system.Group;
+
+            typeof(ObjectInventorySystem).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(system, null);
+
+            Assert.AreSame(originalGroup, system.Group);
+        }
+
+        [Test]
         public void Initialize_FromSetupWithEmptyConfigs_UsesDefaultMainContainer()
         {
             InventorySetupSO setup = CreateSetupAsset<InventorySetupSO>();

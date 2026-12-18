@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using PJDev.DevelopKit.Framework.EquipmentSystem.Runtime;
 using PJDev.DevelopKit.Framework.InventorySystem.Runtime;
+using UnityEngine;
 using EquipmentService = PJDev.DevelopKit.Framework.EquipmentSystem.Runtime.EquipmentSystem;
 
 namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
@@ -41,6 +42,37 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
             effectApplier = null;
             UnityEngine.Object.DestroyImmediate(setup);
             setup = null;
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Initialize_FindsInventoryOnParentOrChild(bool inventoryOnParent)
+        {
+            var parent = new GameObject("Character");
+            var child = new GameObject("Systems");
+            child.transform.SetParent(parent.transform);
+            var inventorySetup = ScriptableObject.CreateInstance<InventorySetupSO>();
+            var config = ScriptableObject.CreateInstance<InventoryConfigSO>();
+            config.ContainerId = setup.ContainerId;
+            config.Kind = setup.Kind;
+            inventorySetup.ContainerConfigs = new[] { config };
+            try
+            {
+                var inventory = (inventoryOnParent ? parent : child).AddComponent<ObjectInventorySystem>();
+                inventory.Initialize(inventorySetup, registerGlobalCatalogs: false);
+                var system = (inventoryOnParent ? child : parent).AddComponent<ObjectEquipmentSystem>();
+
+                system.Initialize(setupAsset: setup);
+
+                Assert.IsTrue(system.IsInitialized);
+                Assert.AreSame(inventory, system.Inventory);
+            }
+            finally
+            {
+                Object.DestroyImmediate(parent);
+                Object.DestroyImmediate(inventorySetup);
+                Object.DestroyImmediate(config);
+            }
         }
 
         [Test]

@@ -3,6 +3,7 @@
     "rootNamespace": "PJDev.DevelopKit.Framework.AbilitySystem.Runtime.Tests",
     "references": [
         "GUID:8e33616c81991d64bb92344d08721f5b",
+        "GUID:f4e8d2c6b0a9471e8c3d5f9a2b6e7c4d",
         "GUID:3c59230c53379ed4ba8be6ce5813699b",
         "GUID:75469ad4d38634e559750d17036d5f7c",
         "GUID:27619889b8ba8c24980f49ee34dbb44a",

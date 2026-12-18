@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime;
 using PJDev.DevelopKit.Framework.StatSystem.Runtime;
 using UnityEngine;
 
@@ -37,6 +38,68 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime.Tests
         {
             Object.DestroyImmediate(sourceObject);
             Object.DestroyImmediate(targetObject);
+        }
+
+        [Test]
+        public void Initialize_FindsStatsOnExplicitOwnersOtherChild()
+        {
+            var character = new GameObject("Character");
+            character.transform.SetParent(sourceObject.transform);
+            var abilityObject = new GameObject("Ability");
+            abilityObject.transform.SetParent(character.transform);
+            targetObject.transform.SetParent(character.transform);
+            var system = abilityObject.AddComponent<ObjectAbilitySystem>();
+
+            system.Initialize(character);
+            targetObject.transform.SetParent(null);
+
+            Assert.AreSame(character, system.Owner);
+            Assert.AreSame(targetStats, system.Stats);
+        }
+
+        [Test]
+        public void GetOwner_WhenAbilityIsOnChild_FindsParentComponent()
+        {
+            var child = new GameObject("Ability");
+            child.transform.SetParent(sourceObject.transform);
+            var context = new AbilityContext(null, null, child, null, null);
+
+            Assert.AreSame(sourceStats, context.GetOwner<ObjectStatSystem>());
+        }
+
+        [Test]
+        public void EndAllAbilities_WhenCallbackEndsAnotherAbility_EndsEachOnce()
+        {
+            var system = sourceObject.AddComponent<ObjectAbilitySystem>();
+            var first = ScriptableObject.CreateInstance<TestAbility>();
+            var second = ScriptableObject.CreateInstance<TestAbility>();
+            var abilities = (Dictionary<GameplayTag, AbilitySO>)typeof(ObjectAbilitySystem)
+                .GetField("abilities", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(system);
+            FieldInfo tagField = typeof(AbilitySO).GetField("abilityTag", BindingFlags.Instance | BindingFlags.NonPublic);
+            tagField.SetValue(first, GameplayTagManager.RequestTag("Test.Ability.First", logWarningIfNotFound: false));
+            tagField.SetValue(second, GameplayTagManager.RequestTag("Test.Ability.Second", logWarningIfNotFound: false));
+            try
+            {
+                abilities.Add(first.AbilityTag, first);
+                abilities.Add(second.AbilityTag, second);
+                first.ActivateInternal(default, null);
+                second.ActivateInternal(default, null);
+                int ended = 0;
+                first.OnEnded += _ => system.EndAbility(second);
+                system.OnAbilityEnded += _ => ended++;
+
+                system.EndAllAbilities();
+
+                Assert.IsFalse(first.IsActive);
+                Assert.IsFalse(second.IsActive);
+                Assert.AreEqual(2, ended);
+            }
+            finally
+            {
+                abilities.Clear();
+                Object.DestroyImmediate(first);
+                Object.DestroyImmediate(second);
+            }
         }
 
         [Test]

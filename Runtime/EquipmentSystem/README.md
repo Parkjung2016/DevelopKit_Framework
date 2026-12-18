@@ -137,6 +137,8 @@ public void Setup(in EquipmentVisualSpawnRequest request)
 2. 장비 컨테이너는 `EquipmentSlotRule`을 사용해야 슬롯별 카테고리가 적용됩니다.
 3. `ObjectEquipmentSystem.Initialize(inventorySystem, setup)` 후 `TryEquipFromInventory` 등을 호출합니다.
 
+Inspector에 장비 Setup이 있으면 자동 초기화됩니다. Inventory를 비워 두면 같은 오브젝트, 부모, 자식 순으로 찾습니다. Inventory와 Equipment가 서로 다른 자식에 있다면 `Character Root`에 캐릭터 루트를 지정하거나 Inventory를 직접 연결하세요. 한 캐릭터에 Inventory가 여러 개라면 직접 연결하는 편이 확실합니다.
+
 ## Inventory 구조 개선 (동일 패키지)
 
 | 타입 | 역할 |

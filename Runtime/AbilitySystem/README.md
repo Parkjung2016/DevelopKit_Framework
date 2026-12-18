@@ -13,7 +13,11 @@ Ability 등록, 활성화 조건, Gameplay Tag, Stat 비용과 Effect 실행을 
 
 ## Stat 연결
 
-Ability를 사용하는 오브젝트에 `ObjectStatSystem`을 함께 추가하면 자동으로 source Stat으로 연결됩니다. 다른 대상의 Stat을 변경할 때는 활성화하면서 대상의 `ObjectStatSystem`을 전달합니다.
+Inspector의 Stats와 Tags에 직접 연결한 컴포넌트를 먼저 사용합니다. 비워 두면 같은 오브젝트, 부모, 자식 순으로 찾습니다. Ability와 Stat이 캐릭터 루트 아래 서로 다른 자식에 있다면 Inspector의 Owner에 캐릭터를 연결하거나, 캐릭터의 `Awake()`에서 `GetComponentInChildren<ObjectAbilitySystem>(true).Initialize(this)`를 호출하세요. 이 경우 같은 오브젝트에서 먼저 찾고, 없으면 지정한 Owner 아래에서 찾습니다.
+
+Ability 안에서 `context.GetOwner<BaseCharacter>()`를 사용하면 Owner를 직접 지정하지 않았더라도 같은 오브젝트나 부모에 붙은 캐릭터 컴포넌트를 찾을 수 있습니다. 다른 대상의 Stat을 변경할 때는 활성화하면서 대상의 `ObjectStatSystem`을 전달합니다.
+
+자주 쓰는 캐릭터 컴포넌트는 매 입력마다 찾지 말고 `OnRegistered()`에서 한 번 찾아 필드에 보관하세요.
 
 ```csharp
 abilitySystem.TryActivateAbility(attackAbility, enemyStats);

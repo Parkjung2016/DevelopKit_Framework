@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using PJDev.DevelopKit.BasicTemplate.Runtime;
+using PJDev.DevelopKit.BasicTemplate.Runtime.PoolSystem;
 using PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime;
 using PJDev.DevelopKit.Framework.StatSystem.Runtime;
 using UnityEngine;
@@ -17,9 +19,10 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         private ObjectGameplayTagContainer tags = null;
 
         [SerializeField] private ObjectStatSystem stats = null;
+        [SerializeField] private UnityEngine.Object owner = null;
 
         private readonly Dictionary<GameplayTag, AbilitySO> abilities = new();
-        [SerializeField] private UnityEngine.Object owner = null;
+        private UnityEngine.Object runtimeOwner;
         private IInputActionCollection2 inputActions;
         private AbilityInputBridgeSO runtimeInputBridge;
         private bool isShuttingDown;
@@ -29,7 +32,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 
         public ObjectGameplayTagContainer Tags => tags;
         public ObjectStatSystem Stats => stats;
-        public UnityEngine.Object Owner => owner;
+        public UnityEngine.Object Owner => runtimeOwner;
         public int AbilityCount => abilities.Count;
         public bool IsInitialized { get; private set; }
         
@@ -57,14 +60,17 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
             Shutdown();
         }
 
+        /// <summary>Ability를 등록합니다. 컴포넌트가 자식에 있으면 캐릭터나 캐릭터 루트를 Owner로 넘길 수 있습니다.</summary>
         public void Initialize(UnityEngine.Object abilityOwner = null)
         {
             if (IsInitialized)
                 return;
 
-            owner = abilityOwner != null ? abilityOwner : owner != null ? owner : gameObject;
-            tags ??= GetComponent<ObjectGameplayTagContainer>();
-            stats ??= GetComponent<ObjectStatSystem>();
+            runtimeOwner = abilityOwner != null ? abilityOwner : owner != null ? owner : gameObject;
+            if (tags == null)
+                tags = FindOwnerComponent<ObjectGameplayTagContainer>();
+            if (stats == null)
+                stats = FindOwnerComponent<ObjectStatSystem>();
             if (stats != null && !stats.IsInitialized)
                 stats.Initialize();
 
@@ -80,6 +86,23 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
             }
         }
 
+        private T FindOwnerComponent<T>() where T : Component
+        {
+            if (TryGetComponent(out T local))
+                return local;
+
+            Transform ownerTransform = runtimeOwner switch
+            {
+                Component component => component.transform,
+                GameObject obj => obj.transform,
+                _ => null
+            };
+
+            return ownerTransform != null && ownerTransform != transform
+                ? ownerTransform.GetComponentInChildren<T>(true)
+                : this.GetComponentInHierarchy<T>(true);
+        }
+
         public void Shutdown()
         {
             if (!IsInitialized || isShuttingDown)
@@ -89,16 +112,23 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
             try
             {
                 runtimeInputBridge?.Unbind();
-                EndAllAbilities();
 
-                foreach (AbilitySO ability in CaptureAbilities())
-                    TryRemoveAbility(ability);
+                if (abilities.Count > 0)
+                {
+                    using (ListPool<AbilitySO>.Rent(out List<AbilitySO> snapshot))
+                    {
+                        snapshot.AddRange(abilities.Values);
+                        EndAbilities(snapshot);
+                        for (int i = 0; i < snapshot.Count; i++)
+                            TryRemoveAbility(snapshot[i]);
+                    }
+                }
 
                 if (runtimeInputBridge != null)
                     Destroy(runtimeInputBridge);
 
                 runtimeInputBridge = null;
-                owner = null;
+                runtimeOwner = null;
                 IsInitialized = false;
                 OnAbilityActivated = null;
                 OnAbilityEnded = null;
@@ -115,6 +145,9 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         /// </summary>
         public void SetInputActions(IInputActionCollection2 actions)
         {
+            if (ReferenceEquals(inputActions, actions))
+                return;
+
             inputActions = actions;
             runtimeInputBridge?.SetInputActions(actions);
         }
@@ -128,7 +161,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 
             AbilitySO ability = abilityAsset.CreateRuntimeInstance();
             abilities.Add(ability.AbilityTag, ability);
-            ability.Register(this, owner);
+            ability.Register(this, runtimeOwner);
 
             if (ability.ActivateWhenGranted)
                 TryActivateInternal(ability, stats?.Stats, null);
@@ -201,21 +234,26 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 
         public void EndAllAbilities()
         {
-            // 종료 콜백에서 등록된 Ability를 제거해도 순회가 끊기지 않게 합니다.
-            foreach (AbilitySO ability in CaptureAbilities())
+            if (abilities.Count == 0)
+                return;
+
+            // 종료 콜백에서 다른 Ability를 제거해도 순회가 끊기지 않도록 복사합니다.
+            using (ListPool<AbilitySO>.Rent(out List<AbilitySO> snapshot))
             {
-                EndAbility(ability);
+                foreach (AbilitySO ability in abilities.Values)
+                {
+                    if (ability.IsActive)
+                        snapshot.Add(ability);
+                }
+
+                EndAbilities(snapshot);
             }
         }
 
-        private AbilitySO[] CaptureAbilities()
+        private void EndAbilities(List<AbilitySO> snapshot)
         {
-            if (abilities.Count == 0)
-                return Array.Empty<AbilitySO>();
-
-            var snapshot = new AbilitySO[abilities.Count];
-            abilities.Values.CopyTo(snapshot, 0);
-            return snapshot;
+            for (int i = 0; i < snapshot.Count; i++)
+                EndAbility(snapshot[i]);
         }
 
         public bool CanActivateAbility(AbilitySO ability, StatCollection targetStatCollection = null)
@@ -284,7 +322,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
                 return false;
             }
             StatCollection sourceStats = stats?.Stats;
-            context = new AbilityContext(this, ability, owner, sourceStats,
+            context = new AbilityContext(this, ability, runtimeOwner, sourceStats,
                 targetStatCollection ?? sourceStats);
             return ability.CanStart(context, out _);
         }
