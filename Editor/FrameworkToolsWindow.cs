@@ -50,8 +50,11 @@ namespace PJDev.DevelopKit.Framework.Editors
 
 #if UNITY_6000_3_OR_NEWER
         private const string ToolbarPath = "PJDev/Tools";
-        private const string PinnedToolKeyPrefix = "PJDev.Tools.Toolbar.Pin.";
-        private const string PinnedOrderKey = "PJDev.Tools.Toolbar.Order";
+        // EditorPrefs는 전역이므로 프로젝트 경로로 저장 키를 나눕니다.
+        private static readonly string ToolbarPrefsPrefix =
+            $"PJDev.Tools.Toolbar.Project.{Hash128.Compute(Application.dataPath)}.";
+        private static readonly string PinnedToolKeyPrefix = ToolbarPrefsPrefix + "Pin.";
+        private static readonly string PinnedOrderKey = ToolbarPrefsPrefix + "Order";
 
         [MainToolbarElement(ToolbarPath, defaultDockPosition = MainToolbarDockPosition.Middle,
             defaultDockIndex = 110)]
