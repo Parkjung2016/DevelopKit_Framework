@@ -118,16 +118,12 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
             int total = NotificationDots.GetCount(selectedKey);
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
+                bool compact = position.width < 460f;
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    EditorGUILayout.LabelField(GetLeafName(selectedKey), EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField(new GUIContent(GetLeafName(selectedKey), selectedKey),
+                        EditorStyles.boldLabel, GUILayout.MinWidth(0f));
                     GUILayout.FlexibleSpace();
-                    EditorGUILayout.LabelField(
-                        NotificationDots.HasCountOverride(selectedKey)
-                            ? $"Direct {direct}  |  Total {total}  |  Override"
-                            : $"Direct {direct}  |  Total {total}",
-                        EditorStyles.miniLabel,
-                        GUILayout.ExpandWidth(false));
                     if (GUILayout.Button(
                             new GUIContent("Copy", "Copy the full notification key."),
                             EditorStyles.miniButton,
@@ -137,7 +133,9 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
                     }
                 }
 
-                EditorGUILayout.LabelField(selectedKey, EditorStyles.miniLabel);
+                EditorGUILayout.LabelField(NotificationDots.HasCountOverride(selectedKey)
+                    ? $"Direct {direct}  |  Total {total}  |  Override"
+                    : $"Direct {direct}  |  Total {total}", EditorStyles.miniLabel);
 
                 using (new EditorGUILayout.HorizontalScope())
                 {
@@ -148,11 +146,17 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
                     if (GUILayout.Button("+", EditorStyles.miniButtonRight, GUILayout.Width(30f)))
                         ChangeSelected(changeAmount);
 
-                    GUILayout.Space(8f);
-                    EditorGUILayout.LabelField("Set", GUILayout.Width(24f));
-                    setCount = Mathf.Max(0, EditorGUILayout.IntField(setCount, GUILayout.Width(56f)));
-                    if (GUILayout.Button("Apply", EditorStyles.miniButton, GUILayout.Width(42f)))
-                        SetSelected(setCount);
+                    if (!compact)
+                    {
+                        GUILayout.Space(8f);
+                        DrawSetCount();
+                    }
+                }
+
+                if (compact)
+                {
+                    using (new EditorGUILayout.HorizontalScope())
+                        DrawSetCount();
                 }
 
                 using (new EditorGUILayout.HorizontalScope())
@@ -183,6 +187,14 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
 
                 }
             }
+        }
+
+        private void DrawSetCount()
+        {
+            EditorGUILayout.LabelField("Set", GUILayout.Width(24f));
+            setCount = Mathf.Max(0, EditorGUILayout.IntField(setCount, GUILayout.Width(56f)));
+            if (GUILayout.Button("Apply", EditorStyles.miniButton, GUILayout.Width(42f)))
+                SetSelected(setCount);
         }
 
         private static void DrawHeader()
@@ -237,11 +249,11 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
                         ? new Color(0.26f, 0.78f, 0.4f, 1f)
                         : new Color(0.45f, 0.45f, 0.45f, 1f));
 
-                int depth = GetDepth(snapshot.Key);
+                float indent = Mathf.Min(GetDepth(snapshot.Key) * 12f, Mathf.Max(0f, rect.width - 175f));
                 Rect keyRect = new(
-                    rect.x + 6f + depth * 12f,
+                    rect.x + 6f + indent,
                     rect.y + 1f,
-                    rect.width - 118f - depth * 12f,
+                    Mathf.Max(0f, rect.width - 118f - indent),
                     20f);
                 Color previousColor = GUI.color;
                 if (!active)

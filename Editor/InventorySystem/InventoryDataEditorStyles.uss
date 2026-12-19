@@ -17,7 +17,7 @@
     flex-grow: 1;
     flex-shrink: 1;
     flex-basis: 0;
-    min-width: 360px;
+    min-width: 330px;
     margin-right: 8px;
     gap: 8px;
 }
@@ -46,25 +46,28 @@
     flex-grow: 1;
 }
 
-.inv-sidebar {
-    width: 140px;
+.inv-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
     flex-shrink: 0;
-    padding: 8px 6px;
-    border-right-width: 1px;
-    border-right-color: #2a2a2a;
+    padding: 4px 8px;
+    border-bottom-width: 1px;
+    border-bottom-color: #2a2a2a;
     background-color: #323232;
 }
 
 .inv-content {
     flex-grow: 1;
+    min-width: 0;
+    min-height: 0;
     flex-direction: column;
     padding: 12px;
 }
 
 .inv-nav-btn {
-    height: 28px;
-    margin-bottom: 4px;
-    -unity-text-align: middle-left;
+    height: 26px;
+    min-width: 64px;
+    -unity-text-align: middle-center;
     background-color: #3f3f3f;
     border-width: 0;
     border-radius: 4px;

@@ -13,7 +13,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         private static readonly GUIContent PauseContent = ResolveIcon("PauseButton", "Animation.Pause", "Pause");
 
         private readonly MontageEditorContext context;
-        private readonly Label titleLabel;
         private readonly ToolbarButton playPauseButton;
         private readonly Image playPauseIcon;
         private readonly ToolbarButton stopButton;
@@ -23,7 +22,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         private readonly Toggle horizontalRootMotionToggle;
         private readonly Toggle verticalRootMotionToggle;
         private readonly Toggle rotationRootMotionToggle;
-        private readonly VisualElement segmentDivider;
         private readonly VisualElement segmentGroup;
         private readonly ToolbarButton splitSegmentButton;
         private readonly ToolbarButton replaceSegmentButton;
@@ -53,13 +51,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             style.alignItems = Align.Center;
             style.flexShrink = 0;
 
-            titleLabel = new Label("Animation Timeline");
-            titleLabel.AddToClassList(AnimMontageEditorStyles.PanelHeaderTitleClass);
-            titleLabel.style.flexShrink = 0;
-            titleLabel.style.marginRight = 8;
-            Add(titleLabel);
-            Add(CreateDivider());
-
             var playbackGroup = CreateGroup();
             playPauseButton = CreateIconButton(out playPauseIcon, onPlayPause);
             playPauseButton.tooltip = "Play / Pause (Space)";
@@ -71,18 +62,19 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                 ResolveIcon("Animation.PrevKey", "Animation.FirstKey", "Stop"));
             stopButton.tooltip = "Stop and reset to start";
             playbackGroup.Add(stopButton);
-            Add(playbackGroup);
-
-            Add(CreateDivider());
-
-            var optionsGroup = CreateGroup();
             loopToggle = new Toggle("Loop") { value = context.Loop };
             loopToggle.AddToClassList(AnimMontageEditorStyles.TransportToggleClass);
             loopToggle.tooltip = "Loop playback";
             loopToggle.RegisterValueChangedCallback(evt => context.Loop = evt.newValue);
-            optionsGroup.Add(loopToggle);
+            playbackGroup.Add(loopToggle);
 
-            speedField = new FloatField { value = context.PlaybackSpeed, label = "Preview Speed" };
+            timeLabel = new Label("0.00 / 0.00");
+            timeLabel.AddToClassList(AnimMontageEditorStyles.TransportTimeClass);
+            playbackGroup.Add(timeLabel);
+            Add(playbackGroup);
+
+            var optionsGroup = CreateGroup();
+            speedField = new FloatField { value = context.PlaybackSpeed, label = "Speed" };
             speedField.AddToClassList(AnimMontageEditorStyles.TransportSpeedFieldClass);
             speedField.tooltip = GetSpeedTooltip();
             speedField.RegisterValueChangedCallback(evt =>
@@ -106,31 +98,30 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                 SetMontageFloat("rateScale", Mathf.Max(0.01f, evt.newValue), "Set Montage RateScale");
             });
             optionsGroup.Add(rateScaleField);
+            Add(optionsGroup);
 
+            var rootMotionGroup = CreateGroup();
             horizontalRootMotionToggle = CreateRootMotionToggle(
                 "H",
                 "Horizontal Root Motion (X/Z movement)",
                 "applyHorizontalRootMotion",
                 "Set Horizontal Root Motion");
-            optionsGroup.Add(horizontalRootMotionToggle);
+            rootMotionGroup.Add(horizontalRootMotionToggle);
 
             verticalRootMotionToggle = CreateRootMotionToggle(
                 "V",
                 "Vertical Root Motion (Y movement)",
                 "applyVerticalRootMotion",
                 "Set Vertical Root Motion");
-            optionsGroup.Add(verticalRootMotionToggle);
+            rootMotionGroup.Add(verticalRootMotionToggle);
 
             rotationRootMotionToggle = CreateRootMotionToggle(
                 "R",
                 "Rotation Root Motion",
                 "applyRotationRootMotion",
                 "Set Rotation Root Motion");
-            optionsGroup.Add(rotationRootMotionToggle);
-            Add(optionsGroup);
-
-            segmentDivider = CreateDivider();
-            Add(segmentDivider);
+            rootMotionGroup.Add(rotationRootMotionToggle);
+            Add(rootMotionGroup);
 
             segmentGroup = CreateGroup();
             splitSegmentButton = CreateTextButton("Split", onSplitSegment, "Split selected Animation Segment at playhead. Disabled for loop clips.");
@@ -142,14 +133,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             resetSegmentTrimButton = CreateTextButton("Reset", onResetSegmentTrim, "Reset selected Animation Segment trim.");
             segmentGroup.Add(resetSegmentTrimButton);
             Add(segmentGroup);
-
-            var spacer = new VisualElement();
-            spacer.style.flexGrow = 1;
-            Add(spacer);
-
-            timeLabel = new Label("0.00 / 0.00");
-            timeLabel.AddToClassList(AnimMontageEditorStyles.TransportTimeClass);
-            Add(timeLabel);
 
             context.PlaybackStateChanged += RefreshPlaybackState;
             context.PlayheadChanged += RefreshTime;
@@ -179,7 +162,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         {
             AnimMontageSO montage = context.Montage;
             bool isSequence = montage is AnimSequenceSO;
-            titleLabel.text = isSequence ? "Sequence Timeline" : "Montage Timeline";
             ApplyIcon(playPauseButton, playPauseIcon, context.IsPlaying ? PauseContent : PlayContent);
             bool locked = EditorApplication.isPlaying;
             playPauseButton.SetEnabled(montage != null && !locked);
@@ -206,7 +188,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         {
             bool hasSegment = hasSelectedSegment?.Invoke() == true;
             DisplayStyle display = hasSegment ? DisplayStyle.Flex : DisplayStyle.None;
-            segmentDivider.style.display = display;
             segmentGroup.style.display = display;
             bool locked = EditorApplication.isPlaying;
             bool isSequence = context.Montage is AnimSequenceSO;
@@ -308,13 +289,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             var group = new VisualElement();
             group.AddToClassList(AnimMontageEditorStyles.TransportGroupClass);
             return group;
-        }
-
-        private static VisualElement CreateDivider()
-        {
-            var divider = new VisualElement();
-            divider.AddToClassList(AnimMontageEditorStyles.TransportDividerClass);
-            return divider;
         }
 
         private static ToolbarButton CreateTextButton(string text, Action onClick, string tooltip)

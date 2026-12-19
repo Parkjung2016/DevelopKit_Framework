@@ -13,7 +13,9 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 #endif
     internal sealed partial class AnimationStateMachineEditorWindow : EditorWindow
     {
-        private const float ToolbarHeight = 26f;
+        private const float ToolbarRowHeight = 24f;
+        private const float ToolbarHeight = ToolbarRowHeight * 2f;
+        private const float CompactPanelsWidth = 820f;
         private const float PreferredParameterWidth = 230f;
         private const float PreferredInspectorWidth = 310f;
         private const float MinimumGraphWidth = 220f;
@@ -164,6 +166,21 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             Next
         }
 
+        [MenuItem("PJDev/Animation/State Machine", priority = -9748)]
+        private static void OpenSelection()
+        {
+            if (Selection.activeObject is AnimStateMachineSO asset)
+                Open(asset);
+            else if (Selection.activeObject is AnimMontageLibrarySO library && library.StateMachine != null)
+                Open(library.StateMachine, library);
+            else if (FindSelectedPlayer() is AnimationStateMachinePlayer player && player.StateMachine != null)
+                Open(player);
+            else if (HasOpenInstances<AnimationStateMachineEditorWindow>())
+                GetWindow<AnimationStateMachineEditorWindow>().Focus();
+            else
+                Open((AnimStateMachineSO)null);
+        }
+
         public static void Open(AnimStateMachineSO value, AnimMontageLibrarySO ownerLibrary = null)
         {
             AnimationStateMachineEditorWindow window = GetWindow<AnimationStateMachineEditorWindow>();
@@ -217,14 +234,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 
         private void OnHierarchySelectionChanged()
         {
-            GameObject selectedObject = Selection.activeGameObject;
-            if (selectedObject == null || !selectedObject.scene.IsValid())
-                return;
-
-            AnimationStateMachinePlayer player =
-                selectedObject.GetComponent<AnimationStateMachinePlayer>();
-            player ??= selectedObject.GetComponentInParent<AnimationStateMachinePlayer>(true);
-            player ??= selectedObject.GetComponentInChildren<AnimationStateMachinePlayer>(true);
+            AnimationStateMachinePlayer player = FindSelectedPlayer();
             if (player?.StateMachine == null)
                 return;
 
@@ -234,6 +244,16 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                 SwitchStateMachine(player.StateMachine);
 
             Repaint();
+        }
+
+        private static AnimationStateMachinePlayer FindSelectedPlayer()
+        {
+            GameObject selected = Selection.activeGameObject;
+            if (selected == null || !selected.scene.IsValid())
+                return null;
+
+            return selected.GetComponentInParent<AnimationStateMachinePlayer>(true) ??
+                   selected.GetComponentInChildren<AnimationStateMachinePlayer>(true);
         }
 
 
@@ -347,7 +367,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         {
             bool effectiveParameters = showParameters;
             bool effectiveInspector = showInspector;
-            if (position.width < 820f && effectiveParameters && effectiveInspector)
+            if (position.width < CompactPanelsWidth && effectiveParameters && effectiveInspector)
             {
                 effectiveParameters = !hasSelection;
                 effectiveInspector = hasSelection;
@@ -451,8 +471,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 
         private void DrawRuleToolbar()
         {
-            GUILayout.BeginArea(new Rect(0f, 0f, position.width, ToolbarHeight), EditorStyles.toolbar);
-            GUILayout.BeginHorizontal();
+            BeginToolbarRow(0);
             DrawHistoryButtons();
 
             AnimStateTransition transition = stateMachine != null ? FindTransition(editingTransitionId) : null;
@@ -460,7 +479,9 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             AnimStateNode to = transition != null ? stateMachine.FindNode(transition.ToStateId) : null;
             bool compact = position.width < 760f;
             DrawRuleBreadcrumb(from, to, compact);
-            GUILayout.FlexibleSpace();
+            EndToolbarRow();
+
+            BeginToolbarRow(1);
             if (transition != null)
             {
                 using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
@@ -484,9 +505,9 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                 GUILayout.Label($"{transition.Conditions.Count + transition.RuleNodes.Count}",
                     EditorStyles.miniLabel, GUILayout.Width(24f));
             }
-            DrawPanelToggles(position.width < 760f);
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
+            GUILayout.FlexibleSpace();
+            DrawPanelToggles(compact);
+            EndToolbarRow();
         }
 
         private void DrawRuleBreadcrumb(AnimStateNode from, AnimStateNode to, bool compact)
@@ -505,10 +526,8 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                     EditorStyles.toolbarButton, GUILayout.Width(42f)))
                 NavigateFromToolbar(string.Empty, null);
 
-            int firstMachine = compact
-                ? Mathf.Max(0, breadcrumbStateMachines.Count - 1)
-                : 0;
-            if (compact && breadcrumbStateMachines.Count > 1)
+            int firstMachine = Mathf.Max(0, breadcrumbStateMachines.Count - (compact ? 1 : 2));
+            if (firstMachine > 0)
             {
                 DrawBreadcrumbSeparator();
                 GUILayout.Label("...", EditorStyles.miniLabel, GUILayout.Width(18f));
@@ -790,8 +809,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 
         private void DrawToolbar()
         {
-            GUILayout.BeginArea(new Rect(0f, 0f, position.width, ToolbarHeight), EditorStyles.toolbar);
-            GUILayout.BeginHorizontal();
+            BeginToolbarRow(0);
             bool compactToolbar = position.width < 980f;
             DrawHistoryButtons();
             float assetWidth = compactToolbar
@@ -805,6 +823,10 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             if (selected != stateMachine)
                 SwitchStateMachine(selected);
 
+            DrawStateMachineBreadcrumb(compactToolbar);
+            EndToolbarRow();
+
+            BeginToolbarRow(1);
             if (EditorApplication.isPlaying)
             {
                 DrawLiveDebugToolbar(compactToolbar);
@@ -813,8 +835,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                         EditorStyles.toolbarButton, GUILayout.Width(compactToolbar ? 28f : 48f)))
                     FrameDebugState();
                 DrawPanelToggles(compactToolbar);
-                GUILayout.EndHorizontal();
-                GUILayout.EndArea();
+                EndToolbarRow();
                 return;
             }
 
@@ -825,10 +846,19 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                         GUILayout.Width(compactToolbar ? 30f : 66f)))
                     ShowAddStateMenu(ScreenToGraph(graphViewportSize * 0.5f) - NodeSize * 0.5f);
             }
-            DrawStateMachineBreadcrumb(compactToolbar);
             if (GUILayout.Button(new GUIContent(compactToolbar ? "F" : "Frame", "Frame selection (F)"),
                     EditorStyles.toolbarButton, GUILayout.Width(compactToolbar ? 28f : 48f)))
                 FrameSelectionOrAll();
+
+            if (selectedTransitionIds.Count == 1 &&
+                GUILayout.Button(new GUIContent("Rule", "Open selected transition rule"),
+                    EditorStyles.toolbarButton, GUILayout.Width(42f)))
+            {
+                using var selectedTransitions = selectedTransitionIds.GetEnumerator();
+                if (selectedTransitions.MoveNext())
+                    OpenTransitionRule(selectedTransitions.Current);
+                GUIUtility.ExitGUI();
+            }
 
             using (new EditorGUI.DisabledScope(EditorApplication.isPlaying || stateMachine == null))
             {
@@ -854,6 +884,18 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             DrawPanelToggles(compactToolbar);
             if (connectingFromId != null && GUILayout.Button("Cancel", EditorStyles.toolbarButton, GUILayout.Width(52f)))
                 connectingFromId = null;
+            EndToolbarRow();
+        }
+
+        private void BeginToolbarRow(int row)
+        {
+            GUILayout.BeginArea(new Rect(0f, row * ToolbarRowHeight, position.width, ToolbarRowHeight),
+                EditorStyles.toolbar);
+            GUILayout.BeginHorizontal();
+        }
+
+        private static void EndToolbarRow()
+        {
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
@@ -995,22 +1037,28 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 
         private void DrawPanelToggles(bool compact)
         {
-            bool nextParameters = GUILayout.Toggle(showParameters,
+            bool hasSelection = string.IsNullOrEmpty(editingTransitionId)
+                ? selectedNodeIds.Count > 0 || selectedTransitionIds.Count > 0
+                : selectedRuleIds.Count > 0;
+            bool automatic = position.width < CompactPanelsWidth && showParameters && showInspector;
+            bool parametersVisible = showParameters && (!automatic || !hasSelection);
+            bool inspectorVisible = showInspector && (!automatic || hasSelection);
+            bool nextParameters = GUILayout.Toggle(parametersVisible,
                 new GUIContent(compact ? "P" : "Parameters", "Show Parameters"),
                 EditorStyles.toolbarButton, GUILayout.Width(compact ? 30f : 78f));
-            bool nextInspector = GUILayout.Toggle(showInspector,
+            bool nextInspector = GUILayout.Toggle(inspectorVisible,
                 new GUIContent(compact ? "D" : "Details", "Show Details"),
                 EditorStyles.toolbarButton, GUILayout.Width(compact ? 30f : 56f));
-            if (nextParameters != showParameters)
+            if (nextParameters != parametersVisible)
             {
                 showParameters = nextParameters;
-                if (position.width < 820f && showParameters)
+                if (position.width < CompactPanelsWidth)
                     showInspector = false;
             }
-            if (nextInspector != showInspector)
+            if (nextInspector != inspectorVisible)
             {
                 showInspector = nextInspector;
-                if (position.width < 820f && showInspector)
+                if (position.width < CompactPanelsWidth)
                     showParameters = false;
             }
         }

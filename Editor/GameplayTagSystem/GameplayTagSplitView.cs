@@ -7,23 +7,23 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
     internal sealed class GameplayTagSplitView : VisualElement
     {
         private const float SplitterWidth = 5f;
-        private const float MinLeftWidth = 120f;
-        private const float MinRightWidth = 200f;
-        private const float DefaultRightWidth = 420f;
+        private const float MinLeftWidth = 200f;
+        private const float MinRightWidth = 230f;
+        private const float DefaultRightWidth = 360f;
 
         private readonly VisualElement leftPane;
         private readonly VisualElement splitter;
         private readonly VisualElement rightPane;
         private bool isDragging;
         private int activePointerId = -1;
-        private float rightWidth = DefaultRightWidth;
+        private float preferredRightWidth;
 
         public VisualElement LeftPane => leftPane;
         public VisualElement RightPane => rightPane;
 
         public GameplayTagSplitView(float initialRightWidth = DefaultRightWidth)
         {
-            rightWidth = initialRightWidth;
+            preferredRightWidth = initialRightWidth;
             style.flexGrow = 1;
             style.flexDirection = FlexDirection.Row;
             style.minHeight = 0;
@@ -61,7 +61,7 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
             Add(rightPane);
 
             RegisterCallback<GeometryChangedEvent>(_ => ClampPaneWidths());
-            ApplyRightWidth(rightWidth);
+            ApplyRightWidth(preferredRightWidth);
         }
 
         private void OnSplitterPointerDown(PointerDownEvent evt)
@@ -125,30 +125,31 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
                 return;
 
             float newRightWidth = bounds.xMax - mousePanelX;
-            ApplyRightWidth(newRightWidth);
+            preferredRightWidth = ApplyRightWidth(newRightWidth);
         }
 
-        private void ApplyRightWidth(float desiredRightWidth)
+        private float ApplyRightWidth(float desiredRightWidth)
         {
             float available = resolvedStyle.width;
             if (float.IsNaN(available) || available <= 0f)
                 available = worldBound.width;
 
             if (available <= 0f)
-                return;
+                return desiredRightWidth;
 
             float maxRight = available - SplitterWidth - MinLeftWidth;
             float minRight = Mathf.Min(MinRightWidth, Mathf.Max(80f, maxRight));
             maxRight = Mathf.Max(minRight, maxRight);
 
-            rightWidth = Mathf.Clamp(desiredRightWidth, minRight, maxRight);
+            float rightWidth = Mathf.Clamp(desiredRightWidth, minRight, maxRight);
             rightPane.style.width = rightWidth;
             rightPane.style.maxWidth = maxRight;
+            return rightWidth;
         }
 
         private void ClampPaneWidths()
         {
-            ApplyRightWidth(rightWidth);
+            ApplyRightWidth(preferredRightWidth);
         }
     }
 }

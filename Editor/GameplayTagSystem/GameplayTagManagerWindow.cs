@@ -34,6 +34,8 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
         private void CreateGUI()
         {
             var root = rootVisualElement;
+            root.Clear();
+            addTagForm = null;
             root.AddToClassList(GameplayTagEditorStyles.WindowRootClass);
             GameplayTagEditorStyleSheet.Apply(root);
             root.style.flexDirection = FlexDirection.Column;
@@ -101,14 +103,29 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
             ShowDetail(null);
 
             root.focusable = true;
+            root.UnregisterCallback<KeyDownEvent>(OnRootKeyDown);
             root.RegisterCallback<KeyDownEvent>(OnRootKeyDown);
-            root.RegisterCallback<AttachToPanelEvent>(_ => root.Focus());
+            root.schedule.Execute(() => searchField.Focus());
         }
 
         private void OnRootKeyDown(KeyDownEvent evt)
         {
+            if (evt.keyCode == KeyCode.F && evt.actionKey)
+            {
+                searchField.Focus();
+                evt.StopPropagation();
+                return;
+            }
+
             if (addTagForm != null)
                 return;
+
+            if (evt.keyCode == KeyCode.F5)
+            {
+                RebuildAll();
+                evt.StopPropagation();
+                return;
+            }
 
             if (IsTextInputFocused())
                 return;
@@ -160,34 +177,20 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
             searchField.RegisterValueChangedCallback(evt => treeView.SetSearch(evt.newValue));
             toolbar.Add(searchField);
 
-            Button refreshButton = new(RebuildAll) { text = GameplayTagEditorLocalization.Refresh };
-            refreshButton.AddToClassList(GameplayTagEditorStyles.ActionButtonClass);
-            toolbar.Add(refreshButton);
-
             Button addButton = new(() => ShowAddForm(null)) { text = GameplayTagEditorLocalization.AddTag };
             addButton.AddToClassList(GameplayTagEditorStyles.PrimaryButtonClass);
             toolbar.Add(addButton);
 
-            Button deleteButton = new(() => TryDeleteSelectedTags(GameplayTagDeleteMode.TagOnly))
-                { text = GameplayTagEditorLocalization.DeleteSelected };
-            deleteButton.tooltip = GameplayTagEditorLocalization.DeleteSelectedTooltip;
-            deleteButton.AddToClassList(GameplayTagEditorStyles.ActionButtonClass);
-            toolbar.Add(deleteButton);
-
-            Button openFolderButton = new(GameplayTagEditorUtility.OpenTagsDirectory)
-            {
-                text = GameplayTagEditorLocalization.OpenFolder
-            };
-            openFolderButton.AddToClassList(GameplayTagEditorStyles.ActionButtonClass);
-            toolbar.Add(openFolderButton);
-
-            Button generateScriptsButton = new(() => GameplayTagScriptGenerator.GenerateFromMenu())
-            {
-                text = GameplayTagEditorLocalization.GenerateTagScripts,
-                tooltip = GameplayTagEditorLocalization.GenerateTagScriptsTooltip
-            };
-            generateScriptsButton.AddToClassList(GameplayTagEditorStyles.ActionButtonClass);
-            toolbar.Add(generateScriptsButton);
+            var actions = new ToolbarMenu { text = "Actions" };
+            actions.AddToClassList(GameplayTagEditorStyles.ActionButtonClass);
+            actions.menu.AppendAction(GameplayTagEditorLocalization.Refresh, _ => RebuildAll());
+            actions.menu.AppendAction(GameplayTagEditorLocalization.OpenFolder, _ => GameplayTagEditorUtility.OpenTagsDirectory());
+            actions.menu.AppendAction(GameplayTagEditorLocalization.GenerateTagScripts, _ => GameplayTagScriptGenerator.GenerateFromMenu());
+            actions.menu.AppendSeparator();
+            actions.menu.AppendAction(GameplayTagEditorLocalization.DeleteSelected,
+                _ => TryDeleteSelectedTags(GameplayTagDeleteMode.TagOnly),
+                _ => selectedTags.Count > 0 ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+            toolbar.Add(actions);
         }
 
         private void RebuildAll()

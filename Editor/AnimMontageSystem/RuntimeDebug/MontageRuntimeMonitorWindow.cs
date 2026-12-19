@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime;
 using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -10,24 +12,35 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
     {
         private const double RefreshInterval = 0.1d;
         private readonly List<ObjectAnimMontagePlayer> players = new();
+        private readonly List<ObjectAnimMontagePlayer> visiblePlayers = new();
+        private readonly Dictionary<ObjectAnimMontagePlayer, string> playerPaths = new();
         private readonly Dictionary<string, bool> trackFoldoutStates = new();
         private Label modeLabel;
         private Label playerCountLabel;
         private Label playingCountLabel;
         private Label selectedLabel;
         private Toggle autoRefreshToggle;
-        private VisualElement listContent;
+        private ListView playerList;
+        private ToolbarSearchField search;
+        private Button selectButton;
+        private Button openMontageButton;
+        private Button pingMontageButton;
+        private VisualElement listHeader;
+        private bool compact;
+        private double nextPlayerScan;
         private VisualElement trackContent;
         private Label emptyLabel;
         private Label emptyTrackLabel;
         private double nextRefreshTime;
         private ObjectAnimMontagePlayer selectedPlayer;
+        private AnimMontageSO shownMontage;
+        private float shownTime = float.NaN;
 
         [MenuItem("PJDev/Animation/Montage Runtime Monitor", priority = 101)]
         public static void Open()
         {
             var window = GetWindow<MontageRuntimeMonitorWindow>("Montage Runtime");
-            window.minSize = new Vector2(360f, 420f);
+            window.minSize = new Vector2(330f, 320f);
         }
 
         private void OnEnable() => EditorApplication.update += OnEditorUpdate;
@@ -60,7 +73,11 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             BuildSummary(root);
             BuildPlayerList(root);
             BuildTrackDetails(root);
-            Refresh();
+            rootVisualElement.UnregisterCallback<GeometryChangedEvent>(OnGeometryChanged);
+            rootVisualElement.RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
+            rootVisualElement.UnregisterCallback<KeyDownEvent>(OnKeyDown);
+            rootVisualElement.RegisterCallback<KeyDownEvent>(OnKeyDown);
+            RefreshNow();
         }
 
         private void BuildHeader(VisualElement parent)
@@ -75,16 +92,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                     marginBottom = 3
                 }
             });
-            header.Add(new Label("씬의 ObjectAnimMontagePlayer 재생 상태와 현재 Montage 트랙을 확인합니다.")
-            {
-                style =
-                {
-                    fontSize = 11,
-                    whiteSpace = WhiteSpace.Normal,
-                    color = MutedTextColor
-                }
-            });
-
             var actions = new VisualElement
             {
                 style =
@@ -102,15 +109,19 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             actions.Add(autoRefreshToggle);
 
             Button refreshButton = CreateButton("Refresh");
-            refreshButton.clicked += Refresh;
+            refreshButton.clicked += RefreshNow;
             actions.Add(refreshButton);
 
-            Button selectButton = CreateButton("Select");
+            selectButton = CreateButton("Select");
             selectButton.tooltip = "선택된 플레이어 GameObject를 Hierarchy에서 선택합니다.";
             selectButton.clicked += SelectCurrentPlayer;
             actions.Add(selectButton);
 
-            Button pingMontageButton = CreateButton("Ping Montage");
+            openMontageButton = CreateButton("Open Montage");
+            openMontageButton.clicked += OpenSelectedMontage;
+            actions.Add(openMontageButton);
+
+            pingMontageButton = CreateButton("Ping");
             pingMontageButton.tooltip = "선택된 플레이어의 현재 Montage 에셋을 Project 창에서 찾습니다.";
             pingMontageButton.clicked += PingSelectedMontage;
             actions.Add(pingMontageButton);
@@ -139,42 +150,36 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 
         private void BuildPlayerList(VisualElement parent)
         {
-            var group = CreateGroup("Players", "현재 로드된 씬의 플레이어 목록입니다. 더블클릭하면 Hierarchy에서 선택합니다.");
-            AddListHeader(group);
+            var group = CreateGroup("Players");
+            search = new ToolbarSearchField { tooltip = "Filter by object or Montage name" };
+            search.RegisterValueChangedCallback(_ => RefreshPlayers());
+            group.Add(search);
+            listHeader = MakePlayerRow();
+            listHeader.style.backgroundColor = HeaderBackground;
+            group.Add(listHeader);
 
-            var scroll = new ScrollView(ScrollViewMode.VerticalAndHorizontal)
+            playerList = new ListView
             {
-                style =
-                {
-                    minHeight = 150,
-                    maxHeight = 250,
-                    backgroundColor = ListBackground,
-                    borderTopWidth = 1,
-                    borderBottomWidth = 1,
-                    borderLeftWidth = 1,
-                    borderRightWidth = 1,
-                    borderTopColor = BorderColor,
-                    borderBottomColor = BorderColor,
-                    borderLeftColor = BorderColor,
-                    borderRightColor = BorderColor,
-                    borderTopLeftRadius = 6,
-                    borderTopRightRadius = 6,
-                    borderBottomLeftRadius = 6,
-                    borderBottomRightRadius = 6
-                }
+                itemsSource = visiblePlayers,
+                fixedItemHeight = 30f,
+                selectionType = SelectionType.Single,
+                makeItem = MakePlayerRow,
+                bindItem = BindPlayerRow,
+                style = { height = 155f, backgroundColor = ListBackground }
             };
-            listContent = new VisualElement { style = { paddingTop = 4, paddingBottom = 4, minWidth = 620 } };
-            scroll.Add(listContent);
-            group.Add(scroll);
+            playerList.selectionChanged += OnPlayerSelectionChanged;
+            playerList.itemsChosen += _ => SelectCurrentPlayer();
+            group.Add(playerList);
 
             emptyLabel = CreateEmptyLabel("No ObjectAnimMontagePlayer found in loaded scenes.");
-            listContent.Add(emptyLabel);
+            group.Add(emptyLabel);
+            UpdateListHeader();
             parent.Add(group);
         }
 
         private void BuildTrackDetails(VisualElement parent)
         {
-            var group = CreateGroup("Selected Montage Tracks", "선택된 플레이어의 현재 Montage 트랙을 카드 형태로 표시합니다.");
+            var group = CreateGroup("Selected Montage Tracks");
             group.style.marginTop = 10;
 
             var scroll = new ScrollView(ScrollViewMode.Vertical)
@@ -205,7 +210,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             parent.Add(group);
         }
 
-        private static VisualElement CreateGroup(string title, string subtitle)
+        private static VisualElement CreateGroup(string title)
         {
             var group = new VisualElement
             {
@@ -237,17 +242,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                 {
                     fontSize = 13,
                     unityFontStyleAndWeight = FontStyle.Bold,
-                    marginBottom = 2
-                }
-            });
-            group.Add(new Label(subtitle)
-            {
-                style =
-                {
-                    fontSize = 10,
-                    color = MutedTextColor,
-                    whiteSpace = WhiteSpace.Normal,
-                    marginBottom = 8
+                    marginBottom = 6
                 }
             });
             return group;
@@ -310,7 +305,9 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                 {
                     fontSize = 13,
                     unityFontStyleAndWeight = FontStyle.Bold,
-                    whiteSpace = WhiteSpace.NoWrap
+                    whiteSpace = WhiteSpace.NoWrap,
+                    overflow = Overflow.Hidden,
+                    textOverflow = TextOverflow.Ellipsis
                 }
             };
             card.Add(valueLabel);
@@ -318,19 +315,39 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             return valueLabel;
         }
 
-        private static void AddListHeader(VisualElement parent)
+        private void UpdateListHeader()
         {
-            var row = CreateRowBase();
-            row.style.backgroundColor = HeaderBackground;
-            row.style.borderBottomWidth = 1;
-            row.style.borderBottomColor = BorderColor;
-            AddHeaderCell(row, "Object", 1.4f);
-            AddHeaderCell(row, "State", 0.75f);
-            AddHeaderCell(row, "Montage", 1.25f);
-            AddHeaderCell(row, "Time", 0.9f);
-            AddHeaderCell(row, "Sample", 0.85f);
-            AddHeaderCell(row, "Root", 0.65f);
-            parent.Add(row);
+            SetCell(listHeader, 0, "Object");
+            SetCell(listHeader, 1, "State");
+            SetCell(listHeader, 2, "Montage");
+            SetCell(listHeader, 3, "Time");
+            SetCell(listHeader, 4, "Sample");
+            SetCell(listHeader, 5, "Root");
+            listHeader.style.paddingRight = 19f;
+            SetCompactColumns(listHeader);
+        }
+
+        private void OnGeometryChanged(GeometryChangedEvent evt)
+        {
+            bool next = evt.newRect.width < 650f;
+            if (next == compact)
+                return;
+
+            compact = next;
+            UpdateListHeader();
+            playerList.RefreshItems();
+        }
+
+        private void OnKeyDown(KeyDownEvent evt)
+        {
+            if (evt.keyCode == KeyCode.F5)
+                RefreshNow();
+            else if (evt.actionKey && evt.keyCode == KeyCode.F)
+                search.Focus();
+            else
+                return;
+
+            evt.StopPropagation();
         }
 
         private void OnEditorUpdate()
@@ -346,10 +363,15 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 
         private void Refresh()
         {
-            if (listContent == null || trackContent == null)
+            if (playerList == null || trackContent == null)
                 return;
 
-            CollectPlayers();
+            if (EditorApplication.timeSinceStartup >= nextPlayerScan)
+            {
+                CollectPlayers();
+                nextPlayerScan = EditorApplication.timeSinceStartup + 0.75d;
+            }
+
             int playingCount = 0;
             foreach (ObjectAnimMontagePlayer player in players)
             {
@@ -361,22 +383,23 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             playerCountLabel.text = players.Count.ToString();
             playingCountLabel.text = playingCount.ToString();
             selectedLabel.text = selectedPlayer != null ? selectedPlayer.name : "None";
+            selectedLabel.tooltip = selectedLabel.text;
+            RefreshPlayers();
+            UpdateSelectionActions();
+            RefreshTrackDetails();
+        }
 
-            listContent.Clear();
-            if (players.Count == 0)
-                listContent.Add(emptyLabel);
-            else
-            {
-                for (int i = 0; i < players.Count; i++)
-                    AddPlayerRow(players[i], i);
-            }
-
-            RebuildTrackDetails();
+        private void RefreshNow()
+        {
+            nextPlayerScan = 0;
+            shownTime = float.NaN;
+            Refresh();
         }
 
         private void CollectPlayers()
         {
             players.Clear();
+            playerPaths.Clear();
             ObjectAnimMontagePlayer[] found = Resources.FindObjectsOfTypeAll<ObjectAnimMontagePlayer>();
             foreach (ObjectAnimMontagePlayer player in found)
             {
@@ -384,31 +407,82 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                     continue;
 
                 GameObject go = player.gameObject;
-                if (go == null || !go.scene.IsValid())
+                if (go == null || !go.scene.IsValid() || EditorSceneManager.IsPreviewScene(go.scene))
                     continue;
 
                 players.Add(player);
+                playerPaths.Add(player, GetHierarchyPath(player.transform));
             }
 
-            players.Sort((a, b) => string.CompareOrdinal(GetHierarchyPath(a.transform), GetHierarchyPath(b.transform)));
+            players.Sort((a, b) => string.CompareOrdinal(playerPaths[a], playerPaths[b]));
             if (selectedPlayer != null && !players.Contains(selectedPlayer))
                 selectedPlayer = null;
         }
 
-        private void AddPlayerRow(ObjectAnimMontagePlayer player, int index)
+        private void RefreshPlayers()
+        {
+            visiblePlayers.Clear();
+            string query = search.value?.Trim() ?? string.Empty;
+            foreach (ObjectAnimMontagePlayer player in players)
+            {
+                if (player == null)
+                    continue;
+                AnimMontageSO montage = player.CurrentMontage;
+                if (query.Length == 0 ||
+                    playerPaths[player].IndexOf(query, System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    (montage != null && montage.name.IndexOf(query, System.StringComparison.OrdinalIgnoreCase) >= 0))
+                    visiblePlayers.Add(player);
+            }
+
+            playerList.RefreshItems();
+            int selectedIndex = visiblePlayers.IndexOf(selectedPlayer);
+            if (selectedIndex != playerList.selectedIndex)
+                playerList.SetSelectionWithoutNotify(selectedIndex >= 0 ? new[] { selectedIndex } : System.Array.Empty<int>());
+            bool hasPlayers = visiblePlayers.Count > 0;
+            playerList.style.display = hasPlayers ? DisplayStyle.Flex : DisplayStyle.None;
+            listHeader.style.display = hasPlayers ? DisplayStyle.Flex : DisplayStyle.None;
+            emptyLabel.text = query.Length == 0 ? "No Montage players in loaded scenes." : "No matching players.";
+            emptyLabel.style.display = hasPlayers ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        private void OnPlayerSelectionChanged(IEnumerable<object> selection)
+        {
+            selectedPlayer = null;
+            foreach (object item in selection)
+            {
+                selectedPlayer = item as ObjectAnimMontagePlayer;
+                break;
+            }
+
+            selectedLabel.text = selectedPlayer != null ? selectedPlayer.name : "None";
+            selectedLabel.tooltip = selectedLabel.text;
+            UpdateSelectionActions();
+            RebuildTrackDetails();
+        }
+
+        private void UpdateSelectionActions()
+        {
+            selectButton.SetEnabled(selectedPlayer != null);
+            bool hasMontage = selectedPlayer != null && selectedPlayer.CurrentMontage != null;
+            openMontageButton.SetEnabled(hasMontage);
+            pingMontageButton.SetEnabled(hasMontage);
+        }
+
+        private static VisualElement MakePlayerRow()
         {
             var row = CreateRowBase();
-            row.style.backgroundColor = player == selectedPlayer
-                ? SelectedRowColor
-                : index % 2 == 0 ? RowEvenColor : RowOddColor;
-            row.RegisterCallback<MouseDownEvent>(evt =>
-            {
-                selectedPlayer = player;
-                if (evt.clickCount >= 2)
-                    SelectCurrentPlayer();
-                Refresh();
-            });
+            AddCell(row, string.Empty, 1.4f);
+            AddCell(row, string.Empty, 0.75f);
+            AddCell(row, string.Empty, 1.25f);
+            AddCell(row, string.Empty, 0.95f);
+            AddCell(row, string.Empty, 0.85f);
+            AddCell(row, string.Empty, 0.65f);
+            return row;
+        }
 
+        private void BindPlayerRow(VisualElement row, int index)
+        {
+            ObjectAnimMontagePlayer player = visiblePlayers[index];
             AnimMontageSO montage = player.CurrentMontage;
             float length = player.CurrentLength;
             string time = length > 0f
@@ -418,19 +492,36 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                 ? $"{player.AnimationSampleTime:0.###} ({player.AnimationSampleNormalizedTime * 100f:0.#}%)"
                 : $"{player.AnimationSampleTime:0.###}";
 
-            AddCell(row, GetHierarchyPath(player.transform), 1.4f, FontStyle.Normal, player.gameObject.activeInHierarchy ? null : MutedTextColor);
-            AddCell(row, GetStateText(player), 0.75f, FontStyle.Bold, GetStateColor(player));
-            AddCell(row, montage != null ? montage.name : "None", 1.25f, FontStyle.Normal, montage != null ? null : MutedTextColor);
-            AddCell(row, time, 0.9f);
-            AddCell(row, sample, 0.85f);
-            AddCell(row, player.RootMotionMode.ToString(), 0.65f);
-            listContent.Add(row);
+            SetCell(row, 0, compact ? player.name : playerPaths[player], playerPaths[player]);
+            SetCell(row, 1, GetStateText(player));
+            row[1].style.color = GetStateColor(player);
+            SetCell(row, 2, montage != null ? montage.name : "None");
+            SetCell(row, 3, compact ? $"{player.CurrentTime:0.0}s" : time, time);
+            SetCell(row, 4, sample);
+            SetCell(row, 5, player.RootMotionMode.ToString());
+            row.tooltip = $"Time: {time}\nSample: {sample}\nRoot: {player.RootMotionMode}";
+            SetCompactColumns(row);
+        }
+
+        private static void SetCell(VisualElement row, int index, string text, string tooltip = null)
+        {
+            var label = (Label)row[index];
+            label.text = text;
+            label.tooltip = tooltip ?? text;
+        }
+
+        private void SetCompactColumns(VisualElement row)
+        {
+            row[4].style.display = compact ? DisplayStyle.None : DisplayStyle.Flex;
+            row[5].style.display = compact ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         private void RebuildTrackDetails()
         {
             trackContent.Clear();
             AnimMontageSO montage = selectedPlayer != null ? selectedPlayer.CurrentMontage : null;
+            shownMontage = montage;
+            shownTime = selectedPlayer != null ? selectedPlayer.CurrentTime : 0f;
             if (montage == null)
             {
                 trackContent.Add(emptyTrackLabel);
@@ -444,6 +535,14 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                 trackId => BuildNotifySummary(montage, trackId, currentTime), "Notify");
             AddTrackSection("Notify State Tracks", montage.NotifyStateTracks, trackId => CountNotifyStates(montage, trackId),
                 trackId => BuildNotifyStateSummary(montage, trackId, currentTime), "State");
+        }
+
+        private void RefreshTrackDetails()
+        {
+            AnimMontageSO montage = selectedPlayer != null ? selectedPlayer.CurrentMontage : null;
+            float time = selectedPlayer != null ? selectedPlayer.CurrentTime : 0f;
+            if (shownMontage != montage || !Mathf.Approximately(shownTime, time))
+                RebuildTrackDetails();
         }
 
         private void AddTrackSection(string title, IReadOnlyList<string> tracks, System.Func<string, int> count,
@@ -502,7 +601,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 
                 trackFoldoutStates[key] = !trackFoldoutStates[key];
                 evt.StopImmediatePropagation();
-                Refresh();
+                RebuildTrackDetails();
             }, TrickleDown.TrickleDown);
 
             header.Add(new Label($"{(expanded ? "▼" : "▶")} {title} ({count})")
@@ -535,7 +634,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                     paddingBottom = 7,
                     paddingLeft = 9,
                     paddingRight = 9,
-                    backgroundColor = count > 0 ? RowEvenColor : RowOddColor,
+                    backgroundColor = count > 0 ? CardBackground : ListBackground,
                     borderTopWidth = 1,
                     borderBottomWidth = 1,
                     borderLeftWidth = 1,
@@ -692,6 +791,12 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             EditorGUIUtility.PingObject(selectedPlayer.CurrentMontage);
         }
 
+        private void OpenSelectedMontage()
+        {
+            if (selectedPlayer != null && selectedPlayer.CurrentMontage != null)
+                AnimationEditorWindow.Open(selectedPlayer.CurrentMontage);
+        }
+
         private static string GetStateText(ObjectAnimMontagePlayer player)
         {
             if (player.IsPaused)
@@ -737,9 +842,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             }
         };
 
-        private static void AddHeaderCell(VisualElement row, string text, float grow) =>
-            AddCell(row, text, grow, FontStyle.Bold, MutedTextColor);
-
         private static void AddCell(VisualElement row, string text, float grow, FontStyle style = FontStyle.Normal,
             Color? color = null)
         {
@@ -772,7 +874,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             button.style.marginBottom = 6;
             button.style.paddingLeft = 8;
             button.style.paddingRight = 8;
-            button.style.flexShrink = 1;
+            button.style.flexShrink = 0;
             return button;
         }
 
@@ -791,18 +893,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         private static Color ListBackground => EditorGUIUtility.isProSkin
             ? new Color(0.13f, 0.13f, 0.13f)
             : new Color(0.9f, 0.9f, 0.9f);
-
-        private static Color RowEvenColor => EditorGUIUtility.isProSkin
-            ? new Color(0.16f, 0.16f, 0.16f)
-            : new Color(0.96f, 0.96f, 0.96f);
-
-        private static Color RowOddColor => EditorGUIUtility.isProSkin
-            ? new Color(0.18f, 0.18f, 0.18f)
-            : new Color(0.91f, 0.91f, 0.91f);
-
-        private static Color SelectedRowColor => EditorGUIUtility.isProSkin
-            ? new Color(0.22f, 0.32f, 0.48f)
-            : new Color(0.64f, 0.78f, 0.98f);
 
         private static Color BorderColor => EditorGUIUtility.isProSkin
             ? new Color(0.08f, 0.08f, 0.08f)

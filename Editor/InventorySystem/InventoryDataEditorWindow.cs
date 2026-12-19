@@ -23,7 +23,7 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
         {
             var window = GetWindow<InventoryDataEditorWindow>();
             window.titleContent = new GUIContent("Inventory Data");
-            window.minSize = new Vector2(1024, 560);
+            window.minSize = new Vector2(640, 420);
             window.Show();
         }
 
@@ -132,6 +132,7 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
 
         public void CreateGUI()
         {
+            rootVisualElement.Clear();
             rootVisualElement.style.flexGrow = 1;
             InventoryEditorStyleSheet.Apply(rootVisualElement);
 
@@ -161,9 +162,11 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
             });
 
             root.Q<Button>("save-btn")?.RegisterCallback<ClickEvent>(_ => context.Save());
-            root.Q<Button>("create-setup-btn")?.RegisterCallback<ClickEvent>(_ => CreateSetupAsset());
-            root.Q<Button>("create-database-setup-btn")?.RegisterCallback<ClickEvent>(_ => CreateDatabaseSetupAsset());
-            root.Q<Button>("create-all-btn")?.RegisterCallback<ClickEvent>(_ => CreateAll());
+            DropdownMenu createMenu = root.Q<ToolbarMenu>("create-menu").menu;
+            createMenu.AppendAction("Container Setup", _ => CreateSetupAsset());
+            createMenu.AppendAction("Database Setup", _ => CreateDatabaseSetupAsset());
+            createMenu.AppendSeparator();
+            createMenu.AppendAction("Create Missing Setup and Databases", _ => CreateAll());
             root.Q<Button>("refresh-btn")?.RegisterCallback<ClickEvent>(_ => RefreshActivePanel());
 
             panels.Clear();
@@ -177,8 +180,10 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
             BuildNavigation();
 
             RestoreSessionState();
+            EditorApplication.delayCall -= DelayedRestoreSessionState;
             EditorApplication.delayCall += DelayedRestoreSessionState;
 
+            context.Changed -= RefreshActivePanel;
             context.Changed += RefreshActivePanel;
         }
 
@@ -216,6 +221,7 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
 
         private void OnDisable()
         {
+            EditorApplication.delayCall -= DelayedRestoreSessionState;
             context.Changed -= RefreshActivePanel;
             if (context.Setup != null)
                 InventoryDataEditorSession.SaveLastSetup(context.Setup);
@@ -462,10 +468,10 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
 
     internal static class InventoryDataEditorNavigation
     {
-        public static void OpenAsset(UnityEngine.Object target)
+        public static bool OpenAsset(UnityEngine.Object target)
         {
             if (target == null)
-                return;
+                return false;
 
             switch (target)
             {
@@ -496,7 +502,11 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
                 case InventoryConfigSO config:
                     InventoryDataEditorWindow.OpenContainerConfig(config);
                     break;
+                default:
+                    return false;
             }
+
+            return true;
         }
     }
 }

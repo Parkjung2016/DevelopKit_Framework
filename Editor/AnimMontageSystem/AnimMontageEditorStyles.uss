@@ -9,11 +9,14 @@
 .am-toolbar {
     flex-shrink: 0;
     flex-direction: row;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
+    padding-top: 2px;
+    padding-bottom: 3px;
     padding-left: 6px;
     padding-right: 6px;
     min-height: 26px;
+    overflow: hidden;
     border-bottom-width: 1px;
     border-bottom-color: rgba(255, 255, 255, 0.08);
     background-color: rgba(0, 0, 0, 0.18);
@@ -23,8 +26,29 @@
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
+    min-height: 22px;
     padding-left: 2px;
     padding-right: 6px;
+}
+
+.am-toolbar-fields {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 320px;
+    min-width: 0;
+}
+
+.am-toolbar-fields ObjectField {
+    flex-grow: 1;
+    flex-basis: 145px;
+    min-width: 120px;
+    min-height: 20px;
+}
+
+.am-toolbar-fields ObjectField > Label {
+    min-width: 50px;
 }
 
 .am-split-left {
@@ -68,6 +92,8 @@
     align-items: center;
     flex-shrink: 0;
     height: 22px;
+    min-width: 0;
+    overflow: hidden;
     padding-left: 8px;
     padding-right: 8px;
     border-bottom-width: 1px;
@@ -78,13 +104,18 @@
 .am-panel-header-title {
     font-size: 11px;
     color: rgba(255, 255, 255, 0.75);
-    unity-font-style: bold;
+    -unity-font-style: bold;
     -unity-text-align: middle-left;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .am-transport-bar {
     flex-direction: row;
     align-items: center;
+    flex-wrap: wrap;
     flex-shrink: 0;
     min-height: 28px;
     padding-left: 8px;
@@ -100,15 +131,6 @@
     flex-shrink: 0;
     margin-left: 2px;
     margin-right: 2px;
-}
-
-.am-transport-divider {
-    width: 1px;
-    height: 16px;
-    margin-left: 6px;
-    margin-right: 6px;
-    flex-shrink: 0;
-    background-color: rgba(255, 255, 255, 0.12);
 }
 
 .am-transport-button {

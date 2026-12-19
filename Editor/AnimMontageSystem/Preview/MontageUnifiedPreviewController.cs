@@ -382,14 +382,22 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             if (!MontageViewportInput.IsViewportEngaged && EditorGUIUtility.editingTextField)
                 return false;
 
+            if (!FrameModel())
+                return false;
+
+            evt.Use();
+            requestRepaint?.Invoke();
+            return true;
+        }
+
+        internal bool FrameModel()
+        {
             if (!hasBounds)
                 return false;
 
             Sample(boundContext);
             CacheBounds();
             viewportCamera.FrameBounds(renderBounds);
-            evt.Use();
-            requestRepaint?.Invoke();
             return true;
         }
 

@@ -23,7 +23,6 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         public const string ViewportTitleClass = "am-panel-header-title";
         public const string TransportBarClass = "am-transport-bar";
         public const string TransportGroupClass = "am-transport-group";
-        public const string TransportDividerClass = "am-transport-divider";
         public const string TransportButtonClass = "am-transport-button";
         public const string TransportToggleClass = "am-transport-toggle";
         public const string TransportSpeedFieldClass = "am-transport-speed";

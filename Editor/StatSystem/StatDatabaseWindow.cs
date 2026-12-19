@@ -53,7 +53,7 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
         {
             var window = GetWindow<StatDatabaseWindow>();
             window.titleContent = new GUIContent("Stat Database");
-            window.minSize = new Vector2(620f, 400f);
+            window.minSize = new Vector2(500f, 360f);
             window.Show();
         }
 
@@ -150,7 +150,7 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
 
             content.Add(BuildDataControls());
 
-            var split = new TwoPaneSplitView(0, 290, TwoPaneSplitViewOrientation.Horizontal);
+            var split = new TwoPaneSplitView(0, 220, TwoPaneSplitViewOrientation.Horizontal);
             split.AddToClassList("stat-split");
             split.Add(BuildStatList());
 
@@ -216,6 +216,7 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
             enumDetails.Add(enumCaption);
 
             var enumName = new Label(StatEnumScriptGenerator.GeneratedEnumFullName);
+            enumName.tooltip = StatEnumScriptGenerator.GeneratedEnumFullName;
             enumName.AddToClassList("stat-enum-name");
             enumDetails.Add(enumName);
 

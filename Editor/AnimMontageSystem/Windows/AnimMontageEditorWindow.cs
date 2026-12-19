@@ -38,7 +38,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         {
             var window = GetWindow<AnimationEditorWindow>();
             window.titleContent = new GUIContent("Animation Editor");
-            window.minSize = new Vector2(1200, 680);
+            window.minSize = GetMinimumWindowSize();
             window.Show();
         }
 
@@ -57,7 +57,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         {
             var window = GetWindow<AnimationEditorWindow>();
             window.titleContent = new GUIContent("Animation Editor");
-            window.minSize = new Vector2(1200, 680);
+            window.minSize = GetMinimumWindowSize();
             window.context ??= new MontageEditorContext();
 
             AnimMontageLibrarySO library = Contains(preferredLibrary, montage)
@@ -77,7 +77,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         {
             var window = GetWindow<AnimationEditorWindow>();
             window.titleContent = new GUIContent("Animation Editor");
-            window.minSize = new Vector2(1200, 680);
+            window.minSize = GetMinimumWindowSize();
             window.context ??= new MontageEditorContext();
             window.context.SetMontageLibrary(library);
             window.montageLibraryField?.SetValueWithoutNotify(library);
@@ -189,6 +189,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             StartPreviewAnimationMode();
 
             VisualElement root = rootVisualElement;
+            root.Clear();
             root.AddToClassList(AnimMontageEditorStyles.WindowRootClass);
             AnimMontageEditorStyleSheet.Apply(root);
             root.style.flexDirection = FlexDirection.Column;
@@ -219,28 +220,56 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             RefreshPlayheadViewWithoutEditorScrubNotify();
         }
 
+        private TwoPaneSplitView browserSplit;
+        private TwoPaneSplitView inspectorSplit;
+        private TwoPaneSplitView logSplit;
+        private TwoPaneSplitView previewTimelineSplit;
+        private const float BrowserMinimumWidth = 155f;
+        private const float WorkspaceMinimumWidth = 350f;
+        private const float InspectorMinimumWidth = 195f;
+        private const float ViewportMinimumHeight = 110f;
+        private const float TimelineMinimumHeight = 145f;
+        private const float SplitterAllowance = 8f;
+        private const float MinimumWindowWidth = 920f;
+        private const float MinimumWindowHeight = 446f;
+        private bool showBrowser = true;
+        private bool showDetails = true;
+        private bool showLog = true;
+        private bool preferBrowser;
+        private bool? compactLogOverride;
+        private bool? browserVisible;
+        private bool? detailsVisible;
+        private bool? logVisible;
+        private bool? viewportVisible;
+
+        private static Vector2 GetMinimumWindowSize() => new(MinimumWindowWidth, MinimumWindowHeight);
+
         private void BuildMainLayout(VisualElement root)
         {
-            var browserSplit = new TwoPaneSplitView(0, 240, TwoPaneSplitViewOrientation.Horizontal);
+            browserSplit = new TwoPaneSplitView(0, 215, TwoPaneSplitViewOrientation.Horizontal);
             MontageEditorLayoutHelper.ConfigureSplit(browserSplit, "am-split-browser");
             root.Add(browserSplit);
 
             var browserPanel = new MontageAssetBrowserPanel(context, CreateSequenceAsset, CreateMontageAsset, CreateMontageLibraryAsset);
             MontageEditorLayoutHelper.ConfigurePane(browserPanel);
+            browserPanel.style.minWidth = BrowserMinimumWidth;
             RegisterPlaybackShortcutHandler(browserPanel);
             browserSplit.Add(browserPanel);
 
-            var centerInspectorSplit = new TwoPaneSplitView(1, 320, TwoPaneSplitViewOrientation.Horizontal);
+            var centerInspectorSplit = new TwoPaneSplitView(1, 285, TwoPaneSplitViewOrientation.Horizontal);
+            inspectorSplit = centerInspectorSplit;
             MontageEditorLayoutHelper.ConfigureSplit(centerInspectorSplit, "am-split-inspector");
             browserSplit.Add(centerInspectorSplit);
 
-            var previewTimelineSplit = new TwoPaneSplitView(1, 280, TwoPaneSplitViewOrientation.Vertical);
+            previewTimelineSplit = new TwoPaneSplitView(1, 235, TwoPaneSplitViewOrientation.Vertical);
             MontageEditorLayoutHelper.ConfigureSplit(previewTimelineSplit, "am-split-timeline");
+            previewTimelineSplit.style.minWidth = WorkspaceMinimumWidth;
             centerInspectorSplit.Add(previewTimelineSplit);
 
             viewportPanel = new MontagePreviewViewportPanel((rect, requestRepaint) =>
                 previewController?.DrawPreview(rect, requestRepaint));
             MontageEditorLayoutHelper.ConfigurePane(viewportPanel);
+            viewportPanel.style.minHeight = ViewportMinimumHeight;
             RegisterPlaybackShortcutHandler(viewportPanel);
             previewTimelineSplit.Add(viewportPanel);
 
@@ -250,6 +279,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             var timelinePanel = new VisualElement();
             MontageEditorLayoutHelper.ConfigurePane(timelinePanel);
             timelinePanel.style.flexDirection = FlexDirection.Column;
+            timelinePanel.style.minHeight = TimelineMinimumHeight;
             timelinePanel.focusable = true;
 
             RegisterPreviewFocusRelease(timelinePanel);
@@ -274,8 +304,11 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 
             previewTimelineSplit.Add(timelinePanel);
 
-            var inspectorLogSplit = new TwoPaneSplitView(1, 220, TwoPaneSplitViewOrientation.Vertical);
+            var inspectorLogSplit = new TwoPaneSplitView(1, 150, TwoPaneSplitViewOrientation.Vertical);
+            logSplit = inspectorLogSplit;
             MontageEditorLayoutHelper.ConfigureSplit(inspectorLogSplit, "am-split-log-viewer");
+            inspectorLogSplit.style.minWidth = InspectorMinimumWidth;
+            centerInspectorSplit.style.minWidth = WorkspaceMinimumWidth;
             centerInspectorSplit.Add(inspectorLogSplit);
 
             inspectorPanel = new MontageSelectionInspectorPanel(context);
@@ -287,6 +320,62 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             MontageEditorLayoutHelper.ConfigurePane(logViewerPanel);
             RegisterPlaybackShortcutHandler(logViewerPanel);
             inspectorLogSplit.Add(logViewerPanel);
+
+            browserVisible = detailsVisible = logVisible = viewportVisible = null;
+            root.UnregisterCallback<GeometryChangedEvent>(OnWorkspaceGeometryChanged);
+            root.RegisterCallback<GeometryChangedEvent>(OnWorkspaceGeometryChanged);
+            browserSplit.RegisterCallback<GeometryChangedEvent>(OnWorkspaceGeometryChanged);
+            root.schedule.Execute(UpdateWorkspacePanels);
+        }
+
+        private void OnWorkspaceGeometryChanged(GeometryChangedEvent _) => UpdateWorkspacePanels();
+
+        private void UpdateWorkspacePanels()
+        {
+            float width = rootVisualElement.layout.width;
+            float height = rootVisualElement.layout.height;
+            if (float.IsNaN(width) || width <= 0f)
+                return;
+
+            bool compact = width < 890f;
+            bool browser = showBrowser && width >= WorkspaceMinimumWidth + BrowserMinimumWidth + SplitterAllowance;
+            bool details = showDetails && width >= WorkspaceMinimumWidth + InspectorMinimumWidth + SplitterAllowance;
+            if (compact && browser && details)
+            {
+                browser = preferBrowser;
+                details = !browser;
+            }
+
+            bool log = details && (height < 570f ? compactLogOverride ?? false : showLog);
+            SetPaneVisible(browserSplit, 0, browser, ref browserVisible);
+            SetPaneVisible(inspectorSplit, 1, details, ref detailsVisible);
+            SetPaneVisible(logSplit, 1, log, ref logVisible);
+
+            float workspaceHeight = browserSplit.layout.height;
+            if (!float.IsNaN(workspaceHeight) && workspaceHeight > 0f)
+            {
+                bool viewport = workspaceHeight >= ViewportMinimumHeight + TimelineMinimumHeight + SplitterAllowance;
+                if (!viewport && viewportVisible != false)
+                    MontageViewportInput.CancelInteraction();
+
+                SetPaneVisible(previewTimelineSplit, 0, viewport, ref viewportVisible);
+            }
+        }
+
+        private static void SetPaneVisible(TwoPaneSplitView split, int index, bool visible, ref bool? previous)
+        {
+            if (previous == visible)
+                return;
+
+            if (visible)
+            {
+                if (previous == false)
+                    split.UnCollapse();
+            }
+            else
+                split.CollapseChild(index);
+
+            previous = visible;
         }
 
         private static void RegisterPreviewFocusRelease(VisualElement element)
@@ -297,7 +386,8 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
         }
         private void BuildToolbar(VisualElement root)
         {
-            var toolbar = new Toolbar();
+            // Toolbar의 기본 고정 높이로는 도킹 시 두 번째 줄의 공간을 확보할 수 없습니다.
+            var toolbar = new VisualElement();
             toolbar.AddToClassList(AnimMontageEditorStyles.ToolbarClass);
 
             var assetGroup = new VisualElement();
@@ -316,14 +406,43 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             };
             stateMachineButton.style.flexShrink = 0;
             assetGroup.Add(stateMachineButton);
+            assetGroup.Add(new ToolbarButton(() =>
+            {
+                if (previewController?.FrameModel() == true)
+                    RequestPreviewRepaint();
+            }) { text = "Frame", tooltip = "Frame the preview model (F over the viewport)" });
 
-            montageLibraryField = new ObjectField("Animation Library")
+            var panelMenu = new ToolbarMenu { text = "Panels" };
+            panelMenu.menu.AppendAction("Asset Browser", _ =>
+            {
+                showBrowser = browserVisible != true;
+                preferBrowser = true;
+                UpdateWorkspacePanels();
+            }, _ => browserVisible == true ? DropdownMenuAction.Status.Checked : DropdownMenuAction.Status.Normal);
+            panelMenu.menu.AppendAction("Inspector", _ =>
+            {
+                showDetails = detailsVisible != true;
+                preferBrowser = false;
+                UpdateWorkspacePanels();
+            }, _ => detailsVisible == true ? DropdownMenuAction.Status.Checked : DropdownMenuAction.Status.Normal);
+            panelMenu.menu.AppendAction("Log Viewer", _ =>
+            {
+                showDetails = true;
+                preferBrowser = false;
+                bool visible = logVisible != true;
+                showLog = visible;
+                compactLogOverride = root.layout.height < 570f ? visible : null;
+                UpdateWorkspacePanels();
+            }, _ => logVisible == true ? DropdownMenuAction.Status.Checked : DropdownMenuAction.Status.Normal);
+            assetGroup.Add(panelMenu);
+
+            var fields = new VisualElement();
+            fields.AddToClassList("am-toolbar-fields");
+            montageLibraryField = new ObjectField("Library")
             {
                 objectType = typeof(AnimMontageLibrarySO),
                 allowSceneObjects = false
             };
-            montageLibraryField.style.width = 260;
-            montageLibraryField.style.flexShrink = 0;
             montageLibraryField.RegisterValueChangedCallback(evt =>
             {
                 bool wasPlaying = context.IsPlaying;
@@ -336,15 +455,13 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                 RequestPreviewRepaint();
                 RefreshPlayheadViewWithoutEditorScrubNotify();
             });
-            assetGroup.Add(montageLibraryField);
+            fields.Add(montageLibraryField);
 
-            previewModelField = new ObjectField("Preview Mesh")
+            previewModelField = new ObjectField("Preview")
             {
                 objectType = typeof(GameObject),
                 allowSceneObjects = false
             };
-            previewModelField.style.width = 220;
-            previewModelField.style.flexShrink = 0;
             previewModelField.RegisterValueChangedCallback(evt =>
             {
                 bool wasPlaying = context.IsPlaying;
@@ -357,9 +474,10 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                 RequestPreviewRepaint();
                 RefreshPlayheadViewWithoutEditorScrubNotify();
             });
-            assetGroup.Add(previewModelField);
+            fields.Add(previewModelField);
 
             toolbar.Add(assetGroup);
+            toolbar.Add(fields);
             root.Add(toolbar);
         }
 

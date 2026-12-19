@@ -29,15 +29,21 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
         [MenuItem("PJDev/UI/Settings", priority = -9700)]
         public static void Open()
         {
-            var window = GetWindow<UISystemSettingsWindow>();
-            window.titleContent = new GUIContent("UI Settings");
-            window.minSize = new Vector2(880, 560);
+            var window = GetSettingsWindow();
             window.Show();
             window.Focus();
         }
 
+        private static UISystemSettingsWindow GetSettingsWindow()
+        {
+            var window = GetWindow<UISystemSettingsWindow>("UI Settings");
+            window.minSize = new Vector2(680, 460);
+            return window;
+        }
+
         private void OnDisable()
         {
+            EditorApplication.delayCall -= DelayedRestoreAssignedAssets;
             UISystemEditorUI.PreferWindowLayout = false;
             if (viewCatalog != null)
                 UISystemEditorAssets.Remember(viewCatalog);
@@ -48,9 +54,7 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
 
         public static void OpenViewCatalog(UIViewCatalog catalog)
         {
-            var window = GetWindow<UISystemSettingsWindow>();
-            window.titleContent = new GUIContent("UI Settings");
-            window.minSize = new Vector2(880, 560);
+            var window = GetSettingsWindow();
             window.viewCatalog = catalog;
             UISystemEditorAssets.Remember(catalog);
             window.activeTab = Tab.ViewCatalog;
@@ -66,9 +70,7 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
 
         public static void OpenLayerSettings(UILayerSettings settings)
         {
-            var window = GetWindow<UISystemSettingsWindow>();
-            window.titleContent = new GUIContent("UI Settings");
-            window.minSize = new Vector2(880, 560);
+            var window = GetSettingsWindow();
             window.layerSettings = settings;
             UISystemEditorAssets.Remember(settings);
             window.activeTab = Tab.Layers;
@@ -85,6 +87,7 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
         public void CreateGUI()
         {
             UISystemEditorUI.PreferWindowLayout = true;
+            rootVisualElement.Clear();
             rootVisualElement.style.flexGrow = 1;
 
             var root = new VisualElement();
@@ -100,6 +103,7 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
             BuildNavigation();
             RefreshContent();
 
+            EditorApplication.delayCall -= DelayedRestoreAssignedAssets;
             EditorApplication.delayCall += DelayedRestoreAssignedAssets;
         }
 
@@ -211,24 +215,22 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
         {
             var body = new VisualElement();
             body.style.flexGrow = 1;
-            body.style.flexDirection = FlexDirection.Row;
+            body.style.flexDirection = FlexDirection.Column;
             body.style.minHeight = 0;
 
             navigation = new VisualElement();
-            navigation.style.width = 148;
+            navigation.style.flexDirection = FlexDirection.Row;
+            navigation.style.flexWrap = Wrap.Wrap;
             navigation.style.flexShrink = 0;
-            navigation.style.paddingRight = 8;
-            navigation.style.borderRightWidth = 1;
-            navigation.style.borderRightColor = new Color(0.2f, 0.2f, 0.2f);
-            navigation.style.paddingTop = 4;
+            navigation.style.borderBottomWidth = 1;
+            navigation.style.borderBottomColor = new Color(0.2f, 0.2f, 0.2f);
 
             content = new VisualElement();
             content.style.flexGrow = 1;
             content.style.minWidth = 0;
             content.style.minHeight = 0;
             content.style.flexDirection = FlexDirection.Column;
-            content.style.paddingLeft = 10;
-            content.style.paddingTop = 2;
+            content.style.paddingTop = 6;
 
             body.Add(navigation);
             body.Add(content);
@@ -250,8 +252,9 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
             button.name = $"nav-{(int)tab}";
             button.style.height = 28;
             button.style.marginBottom = 4;
-            button.style.unityTextAlign = TextAnchor.MiddleLeft;
+            button.style.unityTextAlign = TextAnchor.MiddleCenter;
             button.style.paddingLeft = 10;
+            button.style.paddingRight = 10;
             UpdateNavButtonStyle(button, tab == activeTab);
             return button;
         }
@@ -260,7 +263,7 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
         {
             activeTab = tab;
             EditorPrefs.SetInt(UISystemEditorAssets.LastTabPrefsKey, (int)tab);
-            BuildNavigation();
+            UpdateNavStyles();
             RefreshContent();
         }
 

@@ -30,9 +30,9 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
             var actionsHost = new VisualElement { name = "toolbar-actions" };
             actionsHost.AddToClassList("inv-top-toolbar-actions");
 
-            actionsHost.Add(CreateToolbarButton("create-setup-btn", "New Setup"));
-            actionsHost.Add(CreateToolbarButton("create-database-setup-btn", "New DB Setup"));
-            actionsHost.Add(CreateToolbarButton("create-all-btn", "Create All"));
+            var create = new UnityEditor.UIElements.ToolbarMenu { name = "create-menu", text = "Create" };
+            create.AddToClassList("inv-btn");
+            actionsHost.Add(create);
             actionsHost.Add(CreateToolbarButton("save-btn", "Save", primary: true));
             actionsHost.Add(CreateToolbarButton("refresh-btn", "Refresh"));
 
@@ -42,11 +42,11 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
 
             var body = new VisualElement();
             body.AddToClassList("inv-body");
-            body.style.flexDirection = FlexDirection.Row;
+            body.style.flexDirection = FlexDirection.Column;
             body.style.flexGrow = 1;
 
             navHost = new VisualElement { name = "nav-host" };
-            navHost.AddToClassList("inv-sidebar");
+            navHost.AddToClassList("inv-nav");
 
             contentHost = new VisualElement { name = "content-host" };
             contentHost.AddToClassList("inv-content");

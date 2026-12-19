@@ -12,6 +12,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
 
             var titleLabel = new Label(title);
             titleLabel.AddToClassList(AnimMontageEditorStyles.PanelHeaderTitleClass);
+            titleLabel.tooltip = title;
             header.Add(titleLabel);
             return header;
         }
@@ -22,6 +23,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             split.style.flexShrink = 1;
             split.style.minWidth = 0;
             split.style.minHeight = 0;
+            split.style.overflow = Overflow.Hidden;
 
             if (!string.IsNullOrEmpty(viewDataKey))
                 split.viewDataKey = viewDataKey;

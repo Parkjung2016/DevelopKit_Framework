@@ -31,6 +31,9 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
         private Label detailsTitle;
         private Label detailsLine;
         private Button refreshButton;
+        private Button revealButton;
+        private Button copyPathButton;
+        private Label emptyLabel;
 
         private SaveBrowserEntry selectedEntry;
         private SaveSettingsSO pendingSettings;
@@ -42,7 +45,7 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
         {
             var window = GetWindow<SaveBrowserWindow>();
             window.titleContent = new GUIContent("Save Slots");
-            window.minSize = new Vector2(560, 360);
+            window.minSize = new Vector2(350, 320);
             window.Show();
         }
 
@@ -76,15 +79,21 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
                 selectionType = SelectionType.Single,
                 makeItem = MakeRow,
                 bindItem = BindRow,
-                style = { flexGrow = 1 }
+                style = { flexGrow = 1, minHeight = 0 }
             };
             listView.selectionChanged += OnSelectionChanged;
             listView.itemsChosen += _ => RevealSelected();
             listView.AddManipulator(new ContextualMenuManipulator(BuildContextMenu));
             rootVisualElement.Add(listView);
+            emptyLabel = new Label { tooltip = "Save slots" };
+            emptyLabel.AddToClassList("save-empty");
+            rootVisualElement.Add(emptyLabel);
             rootVisualElement.Add(BuildDetails());
 
+            rootVisualElement.UnregisterCallback<KeyDownEvent>(OnKeyDown);
             rootVisualElement.RegisterCallback<KeyDownEvent>(OnKeyDown);
+            rootVisualElement.UnregisterCallback<GeometryChangedEvent>(OnGeometryChanged);
+            rootVisualElement.RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
 
             pendingSettings ??= SaveBrowserSession.LoadLastSettings();
 
@@ -95,6 +104,9 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
 
             RefreshEntries();
         }
+
+        private void OnGeometryChanged(GeometryChangedEvent evt) =>
+            rootVisualElement.EnableInClassList("save-compact", evt.newRect.width < 550f);
 
         private static StyleSheet GetStyleSheet()
         {
@@ -145,22 +157,16 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
             settingsRow.Add(CreateButton("New Settings", CreateSettingsAsset));
             container.Add(settingsRow);
 
-            var pathRow = new VisualElement();
-            pathRow.AddToClassList("save-config-row");
+            var storage = new Foldout { text = "Storage Location", value = false, viewDataKey = "save-storage" };
 
             directoryField = new TextField("Directory") { isReadOnly = true };
             directoryField.AddToClassList("save-path-field");
-            pathRow.Add(directoryField);
+            storage.Add(directoryField);
 
             extensionField = new TextField("Extension") { isReadOnly = true };
             extensionField.AddToClassList("save-extension-field");
-            pathRow.Add(extensionField);
-            pathRow.Add(CreateButton("Open Folder", OpenDirectory));
-
-            refreshButton = CreateButton("Refresh", RefreshEntries);
-            pathRow.Add(refreshButton);
-
-            container.Add(pathRow);
+            storage.Add(extensionField);
+            container.Add(storage);
             return container;
         }
 
@@ -177,6 +183,10 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
             countLabel = new Label("0 slots");
             countLabel.AddToClassList("save-count");
             row.Add(countLabel);
+            row.Add(CreateButton("Open Folder", OpenDirectory));
+            refreshButton = CreateButton("Refresh", RefreshEntries);
+            refreshButton.tooltip = "Refresh (F5)";
+            row.Add(refreshButton);
             return row;
         }
 
@@ -197,12 +207,20 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
             var details = new VisualElement();
             details.AddToClassList("save-details");
 
+            var header = new VisualElement();
+            header.AddToClassList("save-config-row");
             detailsTitle = new Label("No slot selected");
             detailsTitle.AddToClassList("save-details-title");
-            details.Add(detailsTitle);
+            header.Add(detailsTitle);
+            revealButton = CreateButton("Reveal", RevealSelected);
+            copyPathButton = CreateButton("Copy Path", CopySelectedPath);
+            header.Add(revealButton);
+            header.Add(copyPathButton);
+            details.Add(header);
 
-            detailsLine = new Label("Select a slot to see file details.");
+            detailsLine = new Label();
             detailsLine.AddToClassList("save-details-line");
+            detailsLine.style.whiteSpace = WhiteSpace.Normal;
             details.Add(detailsLine);
             return details;
         }
@@ -286,6 +304,7 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
 
         private void ApplyFilter()
         {
+            string selectedPath = selectedEntry?.FilePath;
             filteredEntries.Clear();
             string search = searchField?.value?.Trim();
             bool hasSearch = !string.IsNullOrEmpty(search);
@@ -302,7 +321,15 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
 
             selectedEntry = null;
             listView?.ClearSelection();
-            listView?.Rebuild();
+            listView?.RefreshItems();
+            int selectedIndex = selectedPath == null ? -1 :
+                filteredEntries.FindIndex(entry => string.Equals(entry.FilePath, selectedPath, StringComparison.Ordinal));
+            if (selectedIndex >= 0)
+                listView?.SetSelection(selectedIndex);
+            bool hasRows = filteredEntries.Count > 0;
+            emptyLabel.text = hasSearch ? "No matching slots" : "No save slots";
+            emptyLabel.style.display = hasRows ? DisplayStyle.None : DisplayStyle.Flex;
+            listView.style.display = hasRows ? DisplayStyle.Flex : DisplayStyle.None;
             countLabel.text = $"{filteredEntries.Count} / {entries.Count} slots";
             UpdateDetails();
         }
@@ -321,18 +348,24 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
 
         private void UpdateDetails()
         {
+            revealButton.SetEnabled(selectedEntry != null);
+            copyPathButton.SetEnabled(selectedEntry != null);
             if (selectedEntry == null)
             {
                 detailsTitle.text = "No slot selected";
-                detailsLine.text = "Select a slot to see file details.";
+                detailsTitle.tooltip = null;
+                detailsLine.text = string.Empty;
+                detailsLine.tooltip = null;
                 return;
             }
 
             detailsTitle.text = selectedEntry.SlotId;
+            detailsTitle.tooltip = selectedEntry.SlotId;
+            detailsLine.tooltip = selectedEntry.Error ?? selectedEntry.FilePath;
             if (!selectedEntry.IsValid)
             {
                 detailsLine.text =
-                    $"Invalid file | {FormatBytes(selectedEntry.FileSize)} | {selectedEntry.Error}";
+                    $"Invalid file | {FormatBytes(selectedEntry.FileSize)} | {selectedEntry.ModifiedAt:yyyy-MM-dd HH:mm}";
                 return;
             }
 
@@ -341,11 +374,22 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
                 $"Version {selectedEntry.Metadata.Version} | {protection} | " +
                 $"Payload {FormatBytes(selectedEntry.Metadata.PayloadSize)} | " +
                 $"File {FormatBytes(selectedEntry.FileSize)} | " +
-                $"CRC 0x{selectedEntry.Metadata.Checksum:X8}\n{selectedEntry.FilePath}";
+                $"CRC 0x{selectedEntry.Metadata.Checksum:X8} | {selectedEntry.ModifiedAt:yyyy-MM-dd HH:mm}";
+        }
+
+        private void CopySelectedPath()
+        {
+            if (selectedEntry != null)
+                EditorGUIUtility.systemCopyBuffer = selectedEntry.FilePath;
         }
 
         private void BuildContextMenu(ContextualMenuPopulateEvent evt)
         {
+            evt.menu.AppendAction(
+                "Copy Path",
+                _ => CopySelectedPath(),
+                _ => selectedEntry != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+
             evt.menu.AppendAction(
                 "Reveal in Explorer",
                 _ => RevealSelected(),
@@ -368,12 +412,12 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
                 RefreshEntries();
                 evt.StopPropagation();
             }
-            else if (evt.keyCode == KeyCode.Delete)
+            else if (evt.keyCode == KeyCode.Delete && !IsEditingText(evt.target as VisualElement))
             {
                 DeleteSelected();
                 evt.StopPropagation();
             }
-            else if (evt.ctrlKey && evt.keyCode == KeyCode.F)
+            else if (evt.actionKey && evt.keyCode == KeyCode.F)
             {
                 searchField?.Focus();
                 evt.StopPropagation();
@@ -383,6 +427,17 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
                 searchField.value = string.Empty;
                 evt.StopPropagation();
             }
+        }
+
+        private static bool IsEditingText(VisualElement target)
+        {
+            for (VisualElement element = target; element != null; element = element.parent)
+            {
+                if (element is TextField || element is ToolbarSearchField)
+                    return true;
+            }
+
+            return false;
         }
 
         private void ApplySettings(SaveSettingsSO settings, bool refresh = true)
@@ -520,6 +575,7 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
         private void SetStatus(string text, bool busy)
         {
             statusLabel.text = text;
+            statusLabel.tooltip = text;
             refreshButton?.SetEnabled(!busy);
         }
 

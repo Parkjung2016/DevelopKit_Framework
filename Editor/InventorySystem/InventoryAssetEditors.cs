@@ -1,11 +1,16 @@
 using PJDev.DevelopKit.Framework.InventorySystem.Runtime;
 using UnityEditor;
+using UnityEditor.Callbacks;
 using UnityEngine.UIElements;
 
 namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
 {
     public abstract class InventoryDataAssetEditor : Editor
     {
+        [OnOpenAsset]
+        private static bool OnOpenAsset(UnityEngine.EntityId id, int _) =>
+            InventoryDataEditorNavigation.OpenAsset(EditorUtility.EntityIdToObject(id));
+
         public override VisualElement CreateInspectorGUI() =>
             InventoryEditorUIFactory.CreateToolbarButton("Open Data Editor",
                 () => InventoryDataEditorNavigation.OpenAsset(target));

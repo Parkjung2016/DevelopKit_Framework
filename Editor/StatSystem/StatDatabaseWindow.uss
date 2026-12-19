@@ -23,6 +23,7 @@
 
 .stat-row {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     min-height: 28px;
     margin-bottom: 4px;
@@ -31,7 +32,7 @@
 .stat-database-field,
 .stat-search {
     flex-grow: 1;
-    min-width: 180px;
+    min-width: 145px;
     margin-right: 6px;
 }
 
@@ -42,9 +43,9 @@
 }
 
 .stat-status {
-    min-width: 120px;
+    flex-shrink: 0;
     margin-left: 8px;
-    unity-text-align: middle-right;
+    -unity-text-align: middle-right;
     color: rgb(180, 180, 180);
 }
 
@@ -105,7 +106,15 @@
 
 .stat-item-text {
     flex-grow: 1;
+    min-width: 0;
     justify-content: center;
+}
+
+.stat-item-name,
+.stat-item-range {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .stat-enum-row {
     flex-direction: row;

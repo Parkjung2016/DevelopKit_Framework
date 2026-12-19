@@ -95,6 +95,17 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
             return BuildToolbar(("설정 창 열기", () => OpenSettingsFor(asset)));
         }
 
+        [UnityEditor.Callbacks.OnOpenAsset]
+        private static bool OnOpenAsset(UnityEngine.EntityId id, int _)
+        {
+            UnityEngine.Object asset = EditorUtility.EntityIdToObject(id);
+            if (!(asset is UIViewCatalog || asset is UILayerSettings))
+                return false;
+
+            OpenSettingsFor(asset);
+            return true;
+        }
+
         public static void OpenSettingsFor(UnityEngine.Object asset)
         {
             EditorApplication.delayCall += () =>

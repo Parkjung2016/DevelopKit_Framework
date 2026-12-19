@@ -17,11 +17,16 @@
     font-size: 15px;
     -unity-font-style: bold;
     flex-grow: 1;
+    flex-shrink: 0;
 }
 
 .save-status {
     color: rgb(155, 155, 155);
     -unity-text-align: middle-right;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .save-config {
@@ -38,19 +43,19 @@
 }
 
 .save-settings-field {
-    min-width: 240px;
+    min-width: 0;
     flex-grow: 1;
     margin-right: 6px;
 }
 
 .save-path-field {
-    min-width: 260px;
+    min-width: 0;
     flex-grow: 1;
     margin-right: 6px;
 }
 
 .save-extension-field {
-    width: 110px;
+    max-width: 210px;
     margin-right: 6px;
 }
 
@@ -59,6 +64,7 @@
     height: 22px;
     margin-left: 3px;
     margin-right: 0;
+    flex-shrink: 0;
 }
 
 .save-search-row {
@@ -66,19 +72,20 @@
     padding: 5px 10px;
     flex-direction: row;
     align-items: center;
+    flex-wrap: wrap;
     border-bottom-width: 1px;
     border-bottom-color: rgb(52, 52, 52);
 }
 
 .save-search {
-    min-width: 180px;
-    max-width: 360px;
+    min-width: 110px;
     flex-grow: 1;
 }
 
 .save-count {
     margin-left: 10px;
     color: rgb(150, 150, 150);
+    flex-shrink: 0;
 }
 
 .save-list-header {
@@ -106,8 +113,11 @@
 }
 
 .save-cell-slot {
-    min-width: 120px;
+    min-width: 0;
     flex-grow: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .save-cell-encryption {
@@ -124,6 +134,17 @@
     -unity-text-align: middle-right;
 }
 
+.save-compact .save-cell-encryption,
+.save-compact .save-cell-date {
+    display: none;
+}
+
+.save-empty {
+    flex-grow: 1;
+    min-height: 0;
+    -unity-text-align: middle-center;
+}
+
 .save-valid {
     color: rgb(104, 190, 126);
 }
@@ -133,8 +154,8 @@
 }
 
 .save-details {
-    min-height: 76px;
-    padding: 8px 12px;
+    flex-shrink: 0;
+    padding: 4px 10px;
     border-top-width: 1px;
     border-top-color: rgb(61, 61, 61);
     background-color: rgb(36, 36, 36);
@@ -142,10 +163,16 @@
 
 .save-details-title {
     -unity-font-style: bold;
-    margin-bottom: 4px;
+    flex-grow: 1;
+    min-width: 60px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .save-details-line {
     color: rgb(170, 170, 170);
-    white-space: normal;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }

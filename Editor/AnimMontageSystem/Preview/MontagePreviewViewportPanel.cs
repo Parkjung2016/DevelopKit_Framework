@@ -27,7 +27,7 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             imguiHost.style.flexGrow = 1;
             imguiHost.style.flexShrink = 1;
             imguiHost.style.flexBasis = 0;
-            imguiHost.style.minHeight = 180;
+            imguiHost.style.minHeight = 0;
             Add(imguiHost);
 
             RegisterCallback<GeometryChangedEvent>(_ => RequestRepaint());
