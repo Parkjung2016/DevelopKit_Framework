@@ -45,15 +45,16 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime.Tests
         {
             var character = new GameObject("Character");
             character.transform.SetParent(sourceObject.transform);
+            var owner = character.AddComponent<ObjectGameplayTagContainer>();
             var abilityObject = new GameObject("Ability");
             abilityObject.transform.SetParent(character.transform);
             targetObject.transform.SetParent(character.transform);
             var system = abilityObject.AddComponent<ObjectAbilitySystem>();
 
-            system.Initialize(character);
+            system.Initialize(owner);
             targetObject.transform.SetParent(null);
 
-            Assert.AreSame(character, system.Owner);
+            Assert.AreSame(owner, system.Owner);
             Assert.AreSame(targetStats, system.Stats);
         }
 
@@ -62,9 +63,30 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime.Tests
         {
             var child = new GameObject("Ability");
             child.transform.SetParent(sourceObject.transform);
-            var context = new AbilityContext(null, null, child, null, null);
+            var system = child.AddComponent<ObjectAbilitySystem>();
+            system.Initialize();
+            var context = new AbilityContext(system, null, system.Owner, null, null);
 
+            Assert.AreSame(system, context.Owner);
             Assert.AreSame(sourceStats, context.GetOwner<ObjectStatSystem>());
+        }
+
+        [Test]
+        public void GetOwner_WithoutOwner_Throws()
+        {
+            var context = default(AbilityContext);
+
+            Assert.Throws<System.InvalidOperationException>(() => context.GetOwner<ObjectStatSystem>());
+        }
+
+        [Test]
+        public void GetOwner_WithoutMatchingComponent_ReportsRequestedType()
+        {
+            var context = new AbilityContext(null, null, sourceStats, null, null);
+
+            var error = Assert.Throws<System.InvalidOperationException>(
+                () => context.GetOwner<ObjectAbilitySystem>());
+            StringAssert.Contains(nameof(ObjectAbilitySystem), error.Message);
         }
 
         [Test]

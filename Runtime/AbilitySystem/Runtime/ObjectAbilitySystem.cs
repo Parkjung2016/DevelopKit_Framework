@@ -19,10 +19,10 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         private ObjectGameplayTagContainer tags = null;
 
         [SerializeField] private ObjectStatSystem stats = null;
-        [SerializeField] private UnityEngine.Object owner = null;
+        [SerializeField] private MonoBehaviour owner = null;
 
         private readonly Dictionary<GameplayTag, AbilitySO> abilities = new();
-        private UnityEngine.Object runtimeOwner;
+        private MonoBehaviour runtimeOwner;
         private IInputActionCollection2 inputActions;
         private AbilityInputBridgeSO runtimeInputBridge;
         private bool isShuttingDown;
@@ -32,7 +32,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 
         public ObjectGameplayTagContainer Tags => tags;
         public ObjectStatSystem Stats => stats;
-        public UnityEngine.Object Owner => runtimeOwner;
+        public MonoBehaviour Owner => runtimeOwner;
         public int AbilityCount => abilities.Count;
         public bool IsInitialized { get; private set; }
         
@@ -60,13 +60,13 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
             Shutdown();
         }
 
-        /// <summary>Ability를 등록합니다. 컴포넌트가 자식에 있으면 캐릭터나 캐릭터 루트를 Owner로 넘길 수 있습니다.</summary>
-        public void Initialize(UnityEngine.Object abilityOwner = null)
+        /// <summary>Ability를 등록합니다. Owner를 지정하지 않으면 Inspector에 연결한 컴포넌트나 이 시스템을 사용합니다.</summary>
+        public void Initialize(MonoBehaviour abilityOwner = null)
         {
             if (IsInitialized)
                 return;
 
-            runtimeOwner = abilityOwner != null ? abilityOwner : owner != null ? owner : gameObject;
+            runtimeOwner = abilityOwner != null ? abilityOwner : owner != null ? owner : this;
             if (tags == null)
                 tags = FindOwnerComponent<ObjectGameplayTagContainer>();
             if (stats == null)
@@ -91,15 +91,8 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
             if (TryGetComponent(out T local))
                 return local;
 
-            Transform ownerTransform = runtimeOwner switch
-            {
-                Component component => component.transform,
-                GameObject obj => obj.transform,
-                _ => null
-            };
-
-            return ownerTransform != null && ownerTransform != transform
-                ? ownerTransform.GetComponentInChildren<T>(true)
+            return runtimeOwner.gameObject != gameObject
+                ? runtimeOwner.GetComponentInChildren<T>(true)
                 : this.GetComponentInHierarchy<T>(true);
         }
 

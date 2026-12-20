@@ -22,7 +22,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         [SerializeReference] private List<AbilityEffect> effects = new();
 
         private ObjectAbilitySystem system;
-        private UnityEngine.Object owner;
+        private MonoBehaviour owner;
         private AbilityContext activeContext;
         [NonSerialized] private List<AbilityCostGroup> costGroups;
 
@@ -36,10 +36,10 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         public IReadOnlyList<AbilityEffect> Effects => effects;
         public bool IsActive { get; private set; }
         public ObjectAbilitySystem System => system;
-        public UnityEngine.Object Owner => owner;
+        public MonoBehaviour Owner => owner;
         internal AbilityContext ActiveContext => activeContext;
 
-        internal void Register(ObjectAbilitySystem abilitySystem, UnityEngine.Object abilityOwner)
+        internal void Register(ObjectAbilitySystem abilitySystem, MonoBehaviour abilityOwner)
         {
             system = abilitySystem;
             owner = abilityOwner;

@@ -1,6 +1,6 @@
 ﻿using PJDev.DevelopKit.Framework.StatSystem.Runtime;
-
 using UnityEngine;
+using System;
 
 namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 {
@@ -10,7 +10,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         public AbilityContext(
             ObjectAbilitySystem system,
             AbilitySO ability,
-            UnityEngine.Object owner,
+            MonoBehaviour owner,
             StatCollection sourceStats,
             StatCollection targetStats)
         {
@@ -23,29 +23,26 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 
         public ObjectAbilitySystem System { get; }
         public AbilitySO Ability { get; }
-        public UnityEngine.Object Owner { get; }
+        public MonoBehaviour Owner { get; }
 
         /// <summary>Owner를 반환하거나, Owner 기준으로 같은 오브젝트, 부모, 자식 순서로 컴포넌트를 찾습니다.</summary>
-        public T GetOwner<T>() where T : UnityEngine.Object
+        /// <exception cref="InvalidOperationException">Owner가 없거나 요청한 컴포넌트를 찾지 못했습니다.</exception>
+        public T GetOwner<T>() where T : MonoBehaviour
         {
             if (Owner == null)
-                return null;
+                throw new InvalidOperationException($"Cannot find Ability owner '{typeof(T).Name}': no owner is assigned.");
 
             if (Owner is T match)
                 return match;
 
-            Transform ownerTransform = Owner switch
-            {
-                Component component => component.transform,
-                GameObject obj => obj.transform,
-                _ => null
-            };
+            T component = Owner.GetComponentInParent<T>(true);
+            if (component == null)
+                component = Owner.GetComponentInChildren<T>(true);
+            if (component != null)
+                return component;
 
-            if (ownerTransform == null || !typeof(Component).IsAssignableFrom(typeof(T)))
-                return null;
-
-            return ownerTransform.GetComponentInParent(typeof(T), true) as T
-                ?? ownerTransform.GetComponentInChildren(typeof(T), true) as T;
+            throw new InvalidOperationException(
+                $"Ability owner '{Owner.name}' has no '{typeof(T).Name}' component in its hierarchy.");
         }
         private StatCollection SourceStats { get; }
         private StatCollection TargetStats { get; }
