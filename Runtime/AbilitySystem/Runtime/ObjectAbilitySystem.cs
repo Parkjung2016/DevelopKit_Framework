@@ -183,29 +183,30 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         public bool TryRemoveAbility(AbilitySO ability) =>
             ability != null && TryRemoveAbility(ability.AbilityTag);
 
-        public bool TryActivateAbility(AbilitySO ability, ObjectStatSystem targetStats = null)
+        public bool TryActivateAbility(AbilitySO ability, ObjectStatSystem targetStats = null, object data = null)
         {
             if (!TryGetAbility(ability, out AbilitySO runtimeAbility))
                 return false;
 
-            return TryActivateInternal(runtimeAbility, targetStats?.Stats, null);
+            return TryActivateInternal(runtimeAbility, targetStats?.Stats, null, data);
         }
 
         public bool TryActivateAbility(
             AbilitySO ability,
             InputAction.CallbackContext inputContext,
-            StatCollection targetStatCollection = null)
+            StatCollection targetStatCollection = null,
+            object data = null)
         {
             if (!TryGetAbility(ability, out AbilitySO runtimeAbility))
                 return false;
 
-            return TryActivateInternal(runtimeAbility, targetStatCollection, inputContext);
+            return TryActivateInternal(runtimeAbility, targetStatCollection, inputContext, data);
         }
 
-        public bool TryActivateAbility(GameplayTag abilityTag, StatCollection targetStatCollection = null)
+        public bool TryActivateAbility(GameplayTag abilityTag, StatCollection targetStatCollection = null, object data = null)
         {
             return abilities.TryGetValue(abilityTag, out AbilitySO ability) &&
-                   TryActivateInternal(ability, targetStatCollection, null);
+                   TryActivateInternal(ability, targetStatCollection, null, data);
         }
 
         public bool EndAbility(AbilitySO ability)
@@ -249,12 +250,12 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
                 EndAbility(snapshot[i]);
         }
 
-        public bool CanActivateAbility(AbilitySO ability, StatCollection targetStatCollection = null)
+        public bool CanActivateAbility(AbilitySO ability, StatCollection targetStatCollection = null, object data = null)
         {
             if (!TryGetAbility(ability, out AbilitySO runtimeAbility))
                 return false;
 
-            return CanActivateInternal(runtimeAbility, targetStatCollection, out _);
+            return CanActivateInternal(runtimeAbility, targetStatCollection, data, out _);
         }
 
         public bool HasAbility(AbilitySO ability) =>
@@ -298,9 +299,10 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         private bool TryActivateInternal(
             AbilitySO ability,
             StatCollection targetStatCollection,
-            InputAction.CallbackContext? inputContext)
+            InputAction.CallbackContext? inputContext,
+            object data = null)
         {
-            if (!CanActivateInternal(ability, targetStatCollection, out AbilityContext context))
+            if (!CanActivateInternal(ability, targetStatCollection, data, out AbilityContext context))
                 return false;
 
             if (ability.AbilityTag.IsValid && tags != null)
@@ -314,6 +316,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         private bool CanActivateInternal(
             AbilitySO ability,
             StatCollection targetStatCollection,
+            object data,
             out AbilityContext context)
         {
             context = default;
@@ -325,7 +328,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 
             StatCollection sourceStats = stats?.Stats;
             context = new AbilityContext(this, ability, runtimeOwner, sourceStats,
-                targetStatCollection ?? sourceStats);
+                targetStatCollection ?? sourceStats, data);
             return ability.CanStart(context, out _);
         }
 

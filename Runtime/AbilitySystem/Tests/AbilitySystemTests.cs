@@ -90,6 +90,50 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime.Tests
         }
 
         [Test]
+        public void Context_TryGetData_ReturnsFalseForMissingOrDifferentType()
+        {
+            AbilityContext empty = default;
+            var context = new AbilityContext(null, null, null, null, null, data: 12);
+
+            Assert.IsFalse(empty.TryGetData<int>(out _));
+            Assert.IsFalse(context.TryGetData<string>(out _));
+            Assert.IsTrue(context.TryGetData<int>(out int value));
+            Assert.AreEqual(12, value);
+        }
+
+        [Test]
+        public void ActivationData_IsAvailableToConditionAndExistingActivationCallback()
+        {
+            var system = sourceObject.AddComponent<ObjectAbilitySystem>();
+            system.Initialize();
+            var ability = ScriptableObject.CreateInstance<DataAbility>();
+            var abilities = (Dictionary<GameplayTag, AbilitySO>)typeof(ObjectAbilitySystem)
+                .GetField("abilities", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(system);
+            abilities.Add(ability.AbilityTag, ability);
+            try
+            {
+                Assert.IsFalse(system.CanActivateAbility(ability));
+                Assert.IsFalse(system.TryActivateAbility(ability, data: "wrong type"));
+                Assert.IsTrue(system.CanActivateAbility(ability, data: 12));
+                Assert.IsFalse(ability.IsActive);
+
+                Assert.IsTrue(system.TryActivateAbility(ability, data: 12));
+                Assert.AreEqual(12, ability.ActivatedWith);
+                Assert.IsTrue(system.EndAbility(ability));
+                Assert.IsFalse(system.CanActivateAbility(ability));
+
+                Assert.IsTrue(system.TryActivateAbility(ability.AbilityTag, data: 24));
+                Assert.AreEqual(24, ability.ActivatedWith);
+            }
+            finally
+            {
+                system.EndAbility(ability);
+                abilities.Clear();
+                Object.DestroyImmediate(ability);
+            }
+        }
+
+        [Test]
         public void CopyAbilitiesTo_ClearsPreviousResults()
         {
             var system = sourceObject.AddComponent<ObjectAbilitySystem>();
@@ -261,6 +305,24 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime.Tests
 
         private sealed class TestAbility : AbilitySO
         {
+        }
+
+        private sealed class DataAbility : AbilitySO
+        {
+            public int ActivatedWith { get; private set; }
+
+            protected override bool CanActivate(in AbilityContext context, out string failureReason)
+            {
+                bool valid = context.TryGetData<int>(out _);
+                failureReason = valid ? null : "Expected an integer.";
+                return valid;
+            }
+
+            protected override void OnActivate(in AbilityContext context)
+            {
+                context.TryGetData<int>(out int value);
+                ActivatedWith = value;
+            }
         }
     }
 }
