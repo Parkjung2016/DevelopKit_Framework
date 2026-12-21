@@ -30,8 +30,8 @@ namespace PJDev.DevelopKit.Framework.Editors
                 equipment.TryEquipFromInventory(sourceSlots[source.index], slot.index))) { text = "Equip" };
             unequip = new Button(() => run("Unequip", () =>
                 equipment.TryUnequipToFirstInventorySlot(slot.index))) { text = "Unequip" };
-            actions.Add(equip);
-            actions.Add(unequip);
+            actions.Add(GameplayCheatsWindow.StyleAction(equip, primary: true));
+            actions.Add(GameplayCheatsWindow.StyleAction(unequip));
             fields.Add(actions);
             Add(fields);
             source.RegisterValueChangedCallback(_ => UpdateActions());

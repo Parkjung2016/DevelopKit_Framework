@@ -135,6 +135,8 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
             rootVisualElement.Clear();
             rootVisualElement.style.flexGrow = 1;
             InventoryEditorStyleSheet.Apply(rootVisualElement);
+            FrameworkEditorTheme.Apply(rootVisualElement);
+            rootVisualElement.AddToClassList("pjdev-surface");
 
             VisualElement root = InventoryEditorWindowBuilder.Build(
                 out setupField,
@@ -161,7 +163,7 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
                 RefreshActivePanel();
             });
 
-            root.Q<Button>("save-btn")?.RegisterCallback<ClickEvent>(_ => context.Save());
+            FrameworkEditorTheme.StyleAction(root.Q<Button>("save-btn"), primary: true)?.RegisterCallback<ClickEvent>(_ => context.Save());
             DropdownMenu createMenu = root.Q<ToolbarMenu>("create-menu").menu;
             createMenu.AppendAction("Container Setup", _ => CreateSetupAsset());
             createMenu.AppendAction("Database Setup", _ => CreateDatabaseSetupAsset());
@@ -235,8 +237,7 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
             for (int i = 0; i < panels.Count; i++)
             {
                 InventoryEditorPanelBase panel = panels[i];
-                var button = new Button(() => SelectPanel(panel)) { text = panel.Title };
-                button.AddToClassList(InventoryEditorStyles.NavButtonClass);
+                var button = FrameworkEditorTheme.CreateChoice(panel.Title, () => SelectPanel(panel));
                 navHost.Add(button);
             }
         }
@@ -273,7 +274,7 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
                 if (child is Button button)
                 {
                     bool active = activePanel != null && button.text == activePanel.Title;
-                    button.EnableInClassList(InventoryEditorStyles.NavButtonActiveClass, active);
+                    FrameworkEditorTheme.SetSelected(button, active);
                 }
             }
         }

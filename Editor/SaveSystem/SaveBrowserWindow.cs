@@ -25,7 +25,7 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
         private TextField directoryField;
         private TextField extensionField;
         private ToolbarSearchField searchField;
-        private ListView listView;
+        private MultiColumnListView listView;
         private Label statusLabel;
         private Label countLabel;
         private Label detailsTitle;
@@ -60,27 +60,36 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
         public void CreateGUI()
         {
             rootVisualElement.Clear();
+            FrameworkEditorTheme.Apply(rootVisualElement);
             rootVisualElement.AddToClassList("save-browser");
+            rootVisualElement.EnableInClassList("save-light", !EditorGUIUtility.isProSkin);
 
             StyleSheet styleSheet = GetStyleSheet();
-            if (styleSheet != null)
+            if (styleSheet != null && !rootVisualElement.styleSheets.Contains(styleSheet))
                 rootVisualElement.styleSheets.Add(styleSheet);
 
             rootVisualElement.Add(BuildHeader());
             rootVisualElement.Add(BuildConfiguration());
             rootVisualElement.Add(BuildSearch());
-            rootVisualElement.Add(BuildListHeader());
-
-            listView = new ListView
+            listView = new MultiColumnListView
             {
                 itemsSource = filteredEntries,
                 fixedItemHeight = 26,
                 virtualizationMethod = CollectionVirtualizationMethod.FixedHeight,
                 selectionType = SelectionType.Single,
-                makeItem = MakeRow,
-                bindItem = BindRow,
+                showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly,
                 style = { flexGrow = 1, minHeight = 0 }
             };
+            listView.columns.Add(CreateColumn("status", "Status", 62, entry => entry.IsValid ? "Valid" : "Invalid"));
+            var slotColumn = CreateColumn("slot", "Slot", 105, entry => entry.SlotId);
+            slotColumn.stretchable = true;
+            listView.columns.Add(slotColumn);
+            listView.columns.Add(CreateColumn("encryption", "Protection", 86,
+                entry => !entry.IsValid ? "-" : entry.Metadata.IsEncrypted ? "Encrypted" : "Plain"));
+            listView.columns.Add(CreateColumn("size", "Size", 74, entry => FormatBytes(entry.FileSize)));
+            listView.columns.Add(CreateColumn("date", "Modified", 138, entry => entry.ModifiedAt.ToString("yyyy-MM-dd HH:mm")));
+            UpdateColumns(position.width);
+            listView.AddToClassList("pjdev-list");
             listView.selectionChanged += OnSelectionChanged;
             listView.itemsChosen += _ => RevealSelected();
             listView.AddManipulator(new ContextualMenuManipulator(BuildContextMenu));
@@ -105,8 +114,14 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
             RefreshEntries();
         }
 
-        private void OnGeometryChanged(GeometryChangedEvent evt) =>
-            rootVisualElement.EnableInClassList("save-compact", evt.newRect.width < 550f);
+        private void OnGeometryChanged(GeometryChangedEvent evt) => UpdateColumns(evt.newRect.width);
+
+        private void UpdateColumns(float width)
+        {
+            listView.columns["encryption"].visible = width >= 455f;
+            listView.columns["date"].visible = width >= 560f;
+            listView.columns["size"].visible = width >= 275f;
+        }
 
         private static StyleSheet GetStyleSheet()
         {
@@ -184,21 +199,9 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
             countLabel.AddToClassList("save-count");
             row.Add(countLabel);
             row.Add(CreateButton("Open Folder", OpenDirectory));
-            refreshButton = CreateButton("Refresh", RefreshEntries);
+            refreshButton = FrameworkEditorTheme.StyleAction(CreateButton("Refresh", RefreshEntries), primary: true);
             refreshButton.tooltip = "Refresh (F5)";
             row.Add(refreshButton);
-            return row;
-        }
-
-        private static VisualElement BuildListHeader()
-        {
-            var row = new VisualElement();
-            row.AddToClassList("save-list-header");
-            row.Add(CreateCell("Status", "save-cell-status"));
-            row.Add(CreateCell("Slot", "save-cell-slot"));
-            row.Add(CreateCell("Protection", "save-cell-encryption"));
-            row.Add(CreateCell("Size", "save-cell-size"));
-            row.Add(CreateCell("Modified", "save-cell-date"));
             return row;
         }
 
@@ -225,36 +228,29 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
             return details;
         }
 
-        private static VisualElement MakeRow()
+        private Column CreateColumn(string name, string title, int width, Func<SaveBrowserEntry, string> getText)
         {
-            var row = new VisualElement();
-            row.AddToClassList("save-row");
-            row.Add(CreateCell(string.Empty, "save-cell-status", "status"));
-            row.Add(CreateCell(string.Empty, "save-cell-slot", "slot"));
-            row.Add(CreateCell(string.Empty, "save-cell-encryption", "encryption"));
-            row.Add(CreateCell(string.Empty, "save-cell-size", "size"));
-            row.Add(CreateCell(string.Empty, "save-cell-date", "date"));
-            return row;
-        }
-
-        private void BindRow(VisualElement row, int index)
-        {
-            if (index < 0 || index >= filteredEntries.Count)
-                return;
-
-            SaveBrowserEntry entry = filteredEntries[index];
-            Label status = row.Q<Label>("status");
-            status.text = entry.IsValid ? "Valid" : "Invalid";
-            status.EnableInClassList("save-valid", entry.IsValid);
-            status.EnableInClassList("save-invalid", !entry.IsValid);
-
-            row.Q<Label>("slot").text = entry.SlotId;
-            row.Q<Label>("encryption").text = entry.IsValid
-                ? entry.Metadata.IsEncrypted ? "Encrypted" : "Plain"
-                : "-";
-            row.Q<Label>("size").text = FormatBytes(entry.FileSize);
-            row.Q<Label>("date").text = entry.ModifiedAt.ToString("yyyy-MM-dd HH:mm");
-            row.tooltip = entry.Error ?? entry.FilePath;
+            return new Column
+            {
+                name = name, title = title, width = width, minWidth = width, resizable = false, optional = false,
+                makeCell = () =>
+                {
+                    var label = new Label();
+                    label.AddToClassList("save-cell");
+                    return label;
+                },
+                bindCell = (cell, index) =>
+                {
+                    SaveBrowserEntry entry = filteredEntries[index];
+                    ((Label)cell).text = getText(entry);
+                    cell.tooltip = entry.Error ?? entry.FilePath;
+                    if (name == "status")
+                    {
+                        cell.EnableInClassList("save-valid", entry.IsValid);
+                        cell.EnableInClassList("save-invalid", !entry.IsValid);
+                    }
+                }
+            };
         }
 
         private async void RefreshEntries()
@@ -585,13 +581,6 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
             scanCancellation?.Cancel();
             scanCancellation?.Dispose();
             scanCancellation = null;
-        }
-
-        private static Label CreateCell(string text, string className, string name = null)
-        {
-            var label = new Label(text) { name = name };
-            label.AddToClassList(className);
-            return label;
         }
 
         private static Button CreateButton(string text, Action action)

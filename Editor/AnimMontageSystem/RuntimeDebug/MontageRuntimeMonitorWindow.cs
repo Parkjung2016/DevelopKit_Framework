@@ -51,8 +51,8 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             rootVisualElement.Clear();
             rootVisualElement.style.flexGrow = 1;
             rootVisualElement.style.backgroundColor = EditorGUIUtility.isProSkin
-                ? new Color(0.15f, 0.15f, 0.15f)
-                : new Color(0.86f, 0.86f, 0.86f);
+                ? new StyleColor(new Color32(32, 34, 37, 255))
+                : new StyleColor(new Color32(228, 231, 235, 255));
 
             var rootScroll = new ScrollView(ScrollViewMode.Vertical) { style = { flexGrow = 1 } };
             var root = new VisualElement
@@ -102,14 +102,20 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
                     marginTop = 10
                 }
             };
-            autoRefreshToggle = new Toggle("Auto") { value = true, tooltip = "자동 새로고침" };
+            autoRefreshToggle = new Toggle { text = "Auto refresh", value = true };
             autoRefreshToggle.style.height = 24;
             autoRefreshToggle.style.marginRight = 8;
             autoRefreshToggle.style.marginBottom = 6;
             actions.Add(autoRefreshToggle);
 
             Button refreshButton = CreateButton("Refresh");
+            refreshButton.tooltip = "Refresh now (F5)";
             refreshButton.clicked += RefreshNow;
+            autoRefreshToggle.RegisterValueChangedCallback(evt =>
+            {
+                if (evt.newValue)
+                    RefreshNow();
+            });
             actions.Add(refreshButton);
 
             selectButton = CreateButton("Select");
@@ -887,8 +893,8 @@ namespace PJDev.DevelopKit.Framework.Editors.AnimMontageSystem
             : new Color(0.98f, 0.98f, 0.98f);
 
         private static Color HeaderBackground => EditorGUIUtility.isProSkin
-            ? new Color(0.24f, 0.24f, 0.24f)
-            : new Color(0.82f, 0.82f, 0.82f);
+            ? new Color32(48, 53, 60, 255)
+            : new Color32(216, 221, 228, 255);
 
         private static Color ListBackground => EditorGUIUtility.isProSkin
             ? new Color(0.13f, 0.13f, 0.13f)

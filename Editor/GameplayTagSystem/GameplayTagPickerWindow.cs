@@ -75,6 +75,8 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
             var root = rootVisualElement;
             root.AddToClassList(GameplayTagEditorStyles.WindowRootClass);
             GameplayTagEditorStyleSheet.Apply(root);
+            FrameworkEditorTheme.Apply(root);
+            root.AddToClassList("pjdev-surface");
             root.style.flexDirection = FlexDirection.Column;
             root.style.flexGrow = 1;
             root.style.minHeight = 0;
@@ -83,6 +85,7 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
 
             VisualElement toolbar = new();
             toolbar.AddToClassList(GameplayTagEditorStyles.ToolbarClass);
+            toolbar.AddToClassList("pjdev-toolbar");
             toolbar.style.flexWrap = Wrap.Wrap;
             root.Add(toolbar);
 

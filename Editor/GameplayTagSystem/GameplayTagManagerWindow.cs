@@ -38,6 +38,8 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
             addTagForm = null;
             root.AddToClassList(GameplayTagEditorStyles.WindowRootClass);
             GameplayTagEditorStyleSheet.Apply(root);
+            FrameworkEditorTheme.Apply(root);
+            root.AddToClassList("pjdev-surface");
             root.style.flexDirection = FlexDirection.Column;
             root.style.flexGrow = 1;
             root.style.minHeight = 0;
@@ -169,6 +171,7 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
         {
             VisualElement toolbar = new();
             toolbar.AddToClassList(GameplayTagEditorStyles.ToolbarClass);
+            toolbar.AddToClassList("pjdev-toolbar");
             toolbar.style.flexWrap = Wrap.Wrap;
             root.Add(toolbar);
 
@@ -178,7 +181,7 @@ namespace PJDev.DevelopKit.Framework.Editors.GameplayTagSystem
             toolbar.Add(searchField);
 
             Button addButton = new(() => ShowAddForm(null)) { text = GameplayTagEditorLocalization.AddTag };
-            addButton.AddToClassList(GameplayTagEditorStyles.PrimaryButtonClass);
+            FrameworkEditorTheme.StyleAction(addButton, primary: true);
             toolbar.Add(addButton);
 
             var actions = new ToolbarMenu { text = "Actions" };

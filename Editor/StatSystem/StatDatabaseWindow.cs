@@ -26,8 +26,8 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
         private readonly List<Stat> runtimeStats = new();
 
         private VisualElement content;
-        private ToolbarToggle dataTab;
-        private ToolbarToggle runtimeTab;
+        private Button dataTab;
+        private Button runtimeTab;
         private ObjectField databaseField;
         private ToolbarSearchField searchField;
         private ListView statList;
@@ -78,10 +78,12 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
         {
             rootVisualElement.Clear();
             rootVisualElement.AddToClassList("stat-window");
+            rootVisualElement.AddToClassList("pjdev-surface");
 
             StyleSheet style = GetStyleSheet();
-            if (style != null)
+            if (style != null && !rootVisualElement.styleSheets.Contains(style))
                 rootVisualElement.styleSheets.Add(style);
+            FrameworkEditorTheme.Apply(rootVisualElement);
 
             rootVisualElement.Add(BuildHeader());
             content = new VisualElement { name = "content" };
@@ -112,24 +114,18 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
 
         private VisualElement BuildHeader()
         {
-            var toolbar = new Toolbar();
+            var toolbar = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
             toolbar.AddToClassList("stat-toolbar");
 
-            dataTab = new ToolbarToggle { text = "Data", value = true };
-            runtimeTab = new ToolbarToggle { text = "Runtime" };
-            dataTab.RegisterValueChangedCallback(evt =>
+            dataTab = FrameworkEditorTheme.CreateChoice("Data", () =>
             {
-                if (evt.newValue)
+                if (showingRuntime)
                     ShowDataTab();
-                else if (!runtimeTab.value)
-                    dataTab.SetValueWithoutNotify(true);
             });
-            runtimeTab.RegisterValueChangedCallback(evt =>
+            runtimeTab = FrameworkEditorTheme.CreateChoice("Runtime", () =>
             {
-                if (evt.newValue)
+                if (!showingRuntime)
                     ShowRuntimeTab();
-                else if (!dataTab.value)
-                    runtimeTab.SetValueWithoutNotify(true);
             });
 
             toolbar.Add(dataTab);
@@ -144,8 +140,8 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
                 return;
 
             showingRuntime = false;
-            dataTab?.SetValueWithoutNotify(true);
-            runtimeTab?.SetValueWithoutNotify(false);
+            FrameworkEditorTheme.SetSelected(dataTab, true);
+            FrameworkEditorTheme.SetSelected(runtimeTab, false);
             content.Clear();
 
             content.Add(BuildDataControls());
@@ -193,6 +189,8 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
 
             newStatButton = CreateButton("New Stat", CreateStat);
             removeStatButton = CreateButton("Remove", RemoveSelectedStat);
+            FrameworkEditorTheme.StyleAction(newStatButton, primary: true);
+            FrameworkEditorTheme.StyleAction(removeStatButton, destructive: true);
             actionRow.Add(newStatButton);
             actionRow.Add(removeStatButton);
 
@@ -250,6 +248,7 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
                 style = { flexGrow = 1f }
             };
             statList.AddToClassList("stat-list");
+            statList.AddToClassList("pjdev-list");
             statList.selectionChanged += OnStatSelectionChanged;
             statList.itemsChosen += _ =>
             {
@@ -526,8 +525,8 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
                 return;
 
             showingRuntime = true;
-            dataTab?.SetValueWithoutNotify(false);
-            runtimeTab?.SetValueWithoutNotify(true);
+            FrameworkEditorTheme.SetSelected(dataTab, false);
+            FrameworkEditorTheme.SetSelected(runtimeTab, true);
             content.Clear();
 
             runtimeStatus = new Label();
@@ -548,6 +547,7 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
                 style = { flexGrow = 1f }
             };
             systemList.AddToClassList("stat-list");
+            systemList.AddToClassList("pjdev-list");
             systemList.selectionChanged += OnSystemSelectionChanged;
             split.Add(systemList);
 
@@ -562,6 +562,7 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
                 style = { flexGrow = 1f }
             };
             runtimeStatList.AddToClassList("stat-list");
+            runtimeStatList.AddToClassList("pjdev-list");
             split.Add(runtimeStatList);
             content.Add(split);
 

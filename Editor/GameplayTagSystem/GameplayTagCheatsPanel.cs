@@ -11,7 +11,9 @@ namespace PJDev.DevelopKit.Framework.Editors
         private readonly List<GameplayTag> tags = new();
         private readonly ToolbarSearchField search = new() { tooltip = "Filter by tag name" };
         private readonly Label summary = new() { style = { whiteSpace = WhiteSpace.Normal } };
-        private readonly ToolbarToggle catalog = new() { text = "Catalog", tooltip = "Browse all registered tags" };
+        private readonly Button owned;
+        private readonly Button catalog;
+        private bool showCatalog;
         private readonly ListView list;
         private readonly Button add;
         private readonly Button remove;
@@ -22,37 +24,28 @@ namespace PJDev.DevelopKit.Framework.Editors
         internal GameplayTagCheatsPanel(Action<string, Func<bool>> run)
         {
             var filters = GameplayCheatsWindow.CreateRow();
-            var owned = new ToolbarToggle { text = "Owned", value = true };
-            owned.RegisterValueChangedCallback(evt =>
-            {
-                if (!evt.newValue)
-                {
-                    owned.SetValueWithoutNotify(!catalog.value);
-                    return;
-                }
-                catalog.SetValueWithoutNotify(false);
-                RefreshTags();
-            });
-            catalog.RegisterValueChangedCallback(evt =>
-            {
-                if (!evt.newValue)
-                {
-                    catalog.SetValueWithoutNotify(!owned.value);
-                    return;
-                }
-                owned.SetValueWithoutNotify(false);
-                RefreshTags();
-            });
+            var modes = GameplayCheatsWindow.CreateRow();
+            modes.style.flexWrap = Wrap.NoWrap;
+            modes.AddToClassList("cheats-modes");
+            owned = GameplayCheatsWindow.CreateChoice("Owned", () => SetCatalogMode(false));
+            owned.AddToClassList("cheats-mode-first");
+            owned.tooltip = "Show the target's tags";
+            catalog = GameplayCheatsWindow.CreateChoice("Catalog", () => SetCatalogMode(true));
+            catalog.AddToClassList("cheats-mode-last");
+            catalog.tooltip = "Browse all registered tags";
+            GameplayCheatsWindow.SetChoiceSelected(owned, true);
+            modes.Add(owned);
+            modes.Add(catalog);
             search.style.flexGrow = 1;
             search.style.minWidth = 110f;
             search.RegisterValueChangedCallback(_ => RefreshTags());
-            filters.Add(owned);
-            filters.Add(catalog);
+            filters.Add(modes);
             filters.Add(search);
             Add(filters);
 
             Add(summary);
             var header = MakeRow();
+            header.AddToClassList("cheats-heading");
             header.Q<Label>("tag").text = "Tag";
             header.Q<Label>("direct").text = "Direct";
             header.Q<Label>("direct").tooltip = "Count added directly to this tag";
@@ -68,6 +61,7 @@ namespace PJDev.DevelopKit.Framework.Editors
                 makeItem = MakeRow,
                 bindItem = BindRow
             };
+            list.AddToClassList("cheats-list");
             list.selectedIndicesChanged += _ => UpdateActions();
             Add(list);
 
@@ -75,10 +69,23 @@ namespace PJDev.DevelopKit.Framework.Editors
             add = new Button(() => run("Add tag", () => ChangeTag(true))) { text = "Add 1" };
             remove = new Button(() => run("Remove tag", () => ChangeTag(false)))
                 { text = "Remove 1", tooltip = "Remove one direct count without removing child tags" };
+            GameplayCheatsWindow.StyleAction(add, primary: true);
+            GameplayCheatsWindow.StyleAction(remove, destructive: true);
             actions.Add(add);
             actions.Add(remove);
             Add(actions);
             RegisterCallback<DetachFromPanelEvent>(_ => Bind(null));
+        }
+
+        private void SetCatalogMode(bool value)
+        {
+            if (showCatalog == value)
+                return;
+
+            showCatalog = value;
+            GameplayCheatsWindow.SetChoiceSelected(owned, !value);
+            GameplayCheatsWindow.SetChoiceSelected(catalog, value);
+            RefreshTags();
         }
 
         internal void Bind(ObjectGameplayTagContainer component)
@@ -115,7 +122,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             string query = search.value?.Trim() ?? string.Empty;
             if (target != null)
             {
-                if (catalog.value)
+                if (showCatalog)
                 {
                     foreach (GameplayTag tag in GameplayTagManager.GetAllTags())
                         AddMatch(tag, query);
@@ -132,7 +139,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             if (index >= 0)
                 list.SetSelectionWithoutNotify(new[] { index });
             summary.text = target == null ? "No Tag Container selected"
-                : tags.Count == 0 ? (query.Length == 0 && !catalog.value ? "No owned tags" : "No matching tags")
+                : tags.Count == 0 ? (query.Length == 0 && !showCatalog ? "No owned tags" : "No matching tags")
                 : $"{tags.Count} tags";
             list.style.display = tags.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             UpdateActions();

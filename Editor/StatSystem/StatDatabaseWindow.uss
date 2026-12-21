@@ -5,6 +5,7 @@
 
 .stat-toolbar {
     min-height: 28px;
+    padding: 3px 6px;
     border-bottom-width: 1px;
     border-bottom-color: rgb(72, 72, 72);
 }
@@ -177,3 +178,23 @@
     min-width: 86px;
     margin-left: 10px;
 }
+
+.pjdev-light .stat-controls,
+.pjdev-light .stat-inspector { background-color: #edf0f4; }
+.pjdev-light .stat-toolbar,
+.pjdev-light .stat-controls,
+.pjdev-light .stat-list,
+.pjdev-light .stat-item,
+.pjdev-light .stat-runtime-item,
+.pjdev-light .stat-runtime-status { border-color: #c5cdd7; }
+.pjdev-light .stat-item-name,
+.pjdev-light .stat-runtime-item > #name,
+.pjdev-light .stat-enum-name { color: #273344; }
+.pjdev-light .stat-status,
+.pjdev-light .stat-item-range,
+.pjdev-light .stat-runtime-item > #value,
+.pjdev-light .stat-empty,
+.pjdev-light .stat-runtime-status,
+.pjdev-light .stat-enum-caption,
+.pjdev-light .stat-enum-path { color: #505f70; }
+.pjdev-light .stat-enum-row { background-color: #e0e7ef; border-color: #bec9d7; }

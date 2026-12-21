@@ -37,7 +37,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             addRow.Add(asset);
             register = new Button(() => run("Register Ability", () => IsReady &&
                 asset.value is AbilitySO definition && target.TryGiveAbility(definition))) { text = "Register" };
-            addRow.Add(register);
+            addRow.Add(GameplayCheatsWindow.StyleAction(register, primary: true));
             Add(addRow);
             Add(summary);
 
@@ -51,6 +51,7 @@ namespace PJDev.DevelopKit.Framework.Editors
                 bindItem = BindRow
             };
             list.selectedIndicesChanged += _ => UpdateActions();
+            list.AddToClassList("cheats-list");
             Add(list);
 
             var actions = GameplayCheatsWindow.CreateRow();
@@ -60,9 +61,9 @@ namespace PJDev.DevelopKit.Framework.Editors
                 TryGetSelected(out AbilitySO ability) && target.EndAbility(ability))) { text = "End" };
             remove = new Button(() => run("Remove Ability", () =>
                 TryGetSelected(out AbilitySO ability) && target.TryRemoveAbility(ability))) { text = "Remove" };
-            actions.Add(activate);
-            actions.Add(end);
-            actions.Add(remove);
+            actions.Add(GameplayCheatsWindow.StyleAction(activate, primary: true));
+            actions.Add(GameplayCheatsWindow.StyleAction(end));
+            actions.Add(GameplayCheatsWindow.StyleAction(remove, destructive: true));
             Add(actions);
             asset.RegisterValueChangedCallback(_ => UpdateActions());
         }

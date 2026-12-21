@@ -16,19 +16,21 @@ namespace PJDev.DevelopKit.Framework.Editors
     internal sealed class GameplayCheatsWindow : EditorWindow
     {
         private const float SideBySideWidth = 580;
-        private const float TargetRowHeight = 34;
+        private const string StyleGuid = "fa62c402d65e41bb8302b475192e3986";
+        private const float TargetRowHeight = 25;
 
         [SerializeField] private GameObject target;
         [SerializeField] private int activeTab;
 
         private readonly HashSet<GameObject> targetObjects = new();
         private readonly List<GameObject> targets = new();
-        private readonly List<(GameObject Target, (Transform Parent, Scene Scene, string Path)? Group)> targetRows = new();
-        private readonly HashSet<(Transform Parent, Scene Scene)> collapsedGroups = new();
+        private readonly List<TargetNode> targetRows = new();
+        private readonly List<TargetNode> sceneNodes = new();
+        private readonly Dictionary<(GameObject Object, Scene Scene), TargetNode> targetNodes = new();
+        private readonly HashSet<(GameObject Object, Scene Scene)> collapsedGroups = new();
         private readonly Dictionary<GameObject, string> targetPaths = new();
-        private readonly Dictionary<GameObject, (Transform Parent, Scene Scene, string Path)> targetGroups = new();
+        private bool searchingTargets;
         private int visibleTargetCount;
-        private int selectedTargetRow;
         private ListView targetList;
         private ToolbarSearchField targetSearch;
         private Label targetHeading;
@@ -59,6 +61,18 @@ namespace PJDev.DevelopKit.Framework.Editors
         private bool equipmentReady;
         private bool refreshQueued;
 
+        private sealed class TargetNode
+        {
+            public (GameObject Object, Scene Scene) Key;
+            public string Name;
+            public string Path;
+            public TargetNode Parent;
+            public readonly List<TargetNode> Children = new();
+            public int Depth;
+            public bool IsTarget;
+            public bool MatchesSearch;
+        }
+
         [MenuItem("PJDev/Debug/Gameplay Cheats")]
         private static void Open()
         {
@@ -73,8 +87,15 @@ namespace PJDev.DevelopKit.Framework.Editors
             UnbindTargets();
             VisualElement root = rootVisualElement;
             root.Clear();
+            FrameworkEditorTheme.Apply(root);
+            root.AddToClassList("pjdev-surface");
+            string stylePath = AssetDatabase.GUIDToAssetPath(StyleGuid);
+            if (!string.IsNullOrEmpty(stylePath) && AssetDatabase.LoadAssetAtPath<StyleSheet>(stylePath) is { } sheet &&
+                !root.styleSheets.Contains(sheet))
+                root.styleSheets.Add(sheet);
             refreshQueued = false;
             layout = new VisualElement { style = { flexGrow = 1, minHeight = 0, overflow = Overflow.Hidden } };
+            layout.AddToClassList(EditorGUIUtility.isProSkin ? "cheats-dark" : "cheats-light");
             root.Add(layout);
             layout.RegisterCallback<GeometryChangedEvent>(evt => UpdateLayout(evt.newRect.width, evt.newRect.height));
             Color divider = EditorGUIUtility.isProSkin ? new Color(1, 1, 1, 0.12f) : new Color(0, 0, 0, 0.18f);
@@ -82,6 +103,8 @@ namespace PJDev.DevelopKit.Framework.Editors
                 paddingTop = 8, paddingLeft = 8, paddingRight = 8, paddingBottom = 6,
                 borderRightColor = divider, borderBottomColor = divider } };
             targetHeading = CreateClippedLabel(bold: true);
+            targetHeading.AddToClassList("cheats-heading");
+            targetPicker.AddToClassList("cheats-sidebar");
             targetPicker.Add(targetHeading);
             targetSearch = new ToolbarSearchField { tooltip = "Search by name or Hierarchy path" };
             targetSearch.style.marginTop = 4;
@@ -92,32 +115,15 @@ namespace PJDev.DevelopKit.Framework.Editors
             {
                 itemsSource = targetRows,
                 fixedItemHeight = TargetRowHeight,
+                selectionType = SelectionType.None,
+                focusable = true,
                 style = { flexGrow = 1, minHeight = 0 },
                 showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly,
                 makeItem = CreateTargetRow,
                 bindItem = BindTargetRow
             };
-            targetList.selectedIndicesChanged += _ =>
-            {
-                int index = targetList.selectedIndex;
-                if (index >= 0 && index < targetRows.Count && targetRows[index].Group is { } group)
-                {
-                    var key = (group.Parent, group.Scene);
-                    if (!collapsedGroups.Add(key))
-                        collapsedGroups.Remove(key);
-                    FilterTargets();
-                    return;
-                }
-
-                if (index < 0 || index >= targetRows.Count || targetRows[index].Target == null)
-                {
-                    RestoreTargetSelection();
-                    return;
-                }
-
-                selectedTargetRow = index;
-                SetTarget(targetRows[index].Target);
-            };
+            targetList.AddToClassList("cheats-targets");
+            targetList.RegisterCallback<KeyDownEvent>(OnTargetListKeyDown, TrickleDown.TrickleDown);
             targetPicker.Add(targetList);
             noMatches = new Label("No matching targets") { style = { opacity = 0.75f } };
             targetPicker.Add(noMatches);
@@ -130,7 +136,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             tagPanel = new GameplayTagCheatsPanel(ReportTag);
 
             controls = new VisualElement { style = { flexGrow = 1, minHeight = 0, minWidth = 0, overflow = Overflow.Hidden,
-                paddingTop = 8, paddingLeft = 8, paddingRight = 8, paddingBottom = 6 } };
+                paddingTop = 10, paddingLeft = 12, paddingRight = 12, paddingBottom = 8 } };
             targetName = CreateClippedLabel(bold: true);
             targetName.style.fontSize = 15;
             targetPath = CreateClippedLabel();
@@ -139,6 +145,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             controls.Add(targetName);
             controls.Add(targetPath);
             tabBar = CreateRow();
+            tabBar.AddToClassList("cheats-navigation");
             workspace = new ScrollView { style = { flexGrow = 1, minHeight = 0, paddingTop = 6 } };
             empty = new Label { style = { whiteSpace = WhiteSpace.Normal, paddingTop = 8, opacity = 0.75f } };
             workspace.Add(empty);
@@ -161,6 +168,85 @@ namespace PJDev.DevelopKit.Framework.Editors
             UpdateLayout(position.width, position.height);
         }
 
+        private void OnTargetListKeyDown(KeyDownEvent evt)
+        {
+            int index = FindTargetNavigationAnchor();
+            switch (evt.keyCode)
+            {
+                case KeyCode.UpArrow:
+                    MoveToTarget(index < 0 ? targetRows.Count - 1 : index - 1, -1);
+                    break;
+                case KeyCode.DownArrow:
+                    MoveToTarget(index + 1, 1);
+                    break;
+                case KeyCode.RightArrow:
+                    NavigateTargetBranch(index, expand: true);
+                    break;
+                case KeyCode.LeftArrow:
+                    NavigateTargetBranch(index, expand: false);
+                    break;
+                default:
+                    return;
+            }
+
+            evt.StopImmediatePropagation();
+        }
+
+        private int FindTargetNavigationAnchor()
+        {
+            if (target == null || !targetNodes.TryGetValue((target, target.scene), out TargetNode node))
+                return -1;
+
+            for (; node != null; node = node.Parent)
+            {
+                int index = targetRows.IndexOf(node);
+                if (index >= 0)
+                    return index;
+            }
+
+            return -1;
+        }
+
+        private void MoveToTarget(int index, int step)
+        {
+            for (; index >= 0 && index < targetRows.Count; index += step)
+            {
+                if (!TrySelectTarget(targetRows[index]))
+                    continue;
+
+                targetList.ScrollToItem(index);
+                break;
+            }
+        }
+
+        private bool TrySelectTarget(TargetNode node)
+        {
+            GameObject next = node.Key.Object;
+            if (!node.IsTarget || next == null)
+                return false;
+
+            if (next != target)
+            {
+                GameObject previous = target;
+                SetTarget(next);
+                RefreshTargetRow(previous);
+                RefreshTargetRow(next);
+            }
+
+            return true;
+        }
+
+        private void NavigateTargetBranch(int index, bool expand)
+        {
+            if (index < 0 || index >= targetRows.Count)
+                return;
+
+            TargetNode node = targetRows[index];
+            if (!searchingTargets && node.Children.Count > 0 &&
+                (expand ? collapsedGroups.Remove(node.Key) : collapsedGroups.Add(node.Key)))
+                FilterTargets();
+        }
+
         private void UpdateLayout(float width, float height)
         {
             bool sideBySide = width >= SideBySideWidth;
@@ -170,7 +256,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             targetPicker.style.borderBottomWidth = sideBySide ? 0 : 1;
             targetPicker.style.maxHeight = sideBySide ? StyleKeyword.None : new StyleLength(Mathf.Clamp(height * 0.36f, 56f, 156f));
             targetList.style.height = sideBySide ? StyleKeyword.Auto
-                : new StyleLength(Mathf.Min(3, targetRows.Count) * TargetRowHeight);
+                : new StyleLength(Mathf.Min(5, targetRows.Count) * TargetRowHeight);
             targetList.style.flexShrink = sideBySide ? 0 : 1;
         }
 
@@ -180,62 +266,98 @@ namespace PJDev.DevelopKit.Framework.Editors
                 unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal }
         };
 
-        private static VisualElement CreateTargetRow()
+        private VisualElement CreateTargetRow()
         {
-            var row = new VisualElement { style = { flexGrow = 1, justifyContent = Justify.Center,
-                paddingLeft = 5, paddingRight = 4 } };
-            row.Add(CreateClippedLabel(bold: true));
-            Label path = CreateClippedLabel();
-            path.style.fontSize = 10;
-            path.style.opacity = 0.73f;
-            row.Add(path);
+            var row = new VisualElement { style = { flexGrow = 1, flexDirection = FlexDirection.Row,
+                alignItems = Align.Center, paddingRight = 4 } };
+            row.AddToClassList("cheats-target-row");
+            var fold = new Button();
+            fold.AddToClassList("cheats-fold");
+            var arrow = new VisualElement { pickingMode = PickingMode.Ignore };
+            arrow.AddToClassList("cheats-chevron");
+            fold.Add(arrow);
+            fold.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
+            fold.RegisterCallback<PointerUpEvent>(evt => evt.StopPropagation());
+            fold.clicked += () =>
+            {
+                if (fold.userData is TargetNode node)
+                    ToggleBranch(node);
+                targetList.Focus();
+            };
+            row.Add(fold);
+            var title = CreateClippedLabel();
+            title.style.flexGrow = 1;
+            title.style.minWidth = 0;
+            row.Add(title);
+            row.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button != 0 || row.userData is not TargetNode node)
+                    return;
+
+                TrySelectTarget(node);
+                targetList.Focus();
+            });
             return row;
         }
 
         private void BindTargetRow(VisualElement row, int index)
         {
-            var (candidate, group) = targetRows[index];
-            bool isGroup = group != null;
-            string path = isGroup ? group.Value.Path : candidate != null && targetPaths.TryGetValue(candidate, out string fullPath)
-                ? fullPath : string.Empty;
-            row.style.paddingLeft = isGroup ? 5 : 15;
-            ((Label)row[0]).style.unityFontStyleAndWeight = isGroup ? FontStyle.Bold : FontStyle.Normal;
-            ((Label)row[1]).style.display = isGroup ? DisplayStyle.Flex : DisplayStyle.None;
-            if (isGroup)
-            {
-                int groupSeparator = path.LastIndexOf('/');
-                var key = (group.Value.Parent, group.Value.Scene);
-                string marker = collapsedGroups.Contains(key) ? "+" : "-";
-                string name = groupSeparator >= 0 ? path.Substring(groupSeparator + 1) : path;
-                ((Label)row[0]).text = $"{marker}  {name}";
-                ((Label)row[1]).text = groupSeparator >= 0 ? path.Substring(0, groupSeparator) : string.Empty;
-                row.tooltip = path;
-                return;
-            }
+            TargetNode node = targetRows[index];
+            row.userData = node;
+            bool isScene = node.Parent == null;
+            bool expanded = searchingTargets || !collapsedGroups.Contains(node.Key);
+            row.EnableInClassList("cheats-group", isScene);
+            row.EnableInClassList("cheats-ancestor", !isScene && !node.IsTarget);
+            row.EnableInClassList("cheats-current-target", node.IsTarget && node.Key.Object == target);
+            row.style.paddingLeft = 3 + Mathf.Min(10, node.Depth) * 12;
+            row.tooltip = node.Path;
+            var fold = (Button)row[0];
+            fold.userData = node;
+            fold.style.visibility = node.Children.Count > 0 ? Visibility.Visible : Visibility.Hidden;
+            fold.focusable = false;
+            fold.SetEnabled(!searchingTargets);
+            fold.EnableInClassList("cheats-expanded", expanded);
+            fold.tooltip = searchingTargets ? "Search results are expanded"
+                : expanded ? "Collapse " + node.Name : "Expand " + node.Name;
+            var title = (Label)row[1];
+            title.style.unityFontStyleAndWeight = isScene ? FontStyle.Bold : FontStyle.Normal;
+            title.text = node.Name;
+        }
 
-            ((Label)row[0]).text = candidate != null ? candidate.name : string.Empty;
-            ((Label)row[1]).text = string.Empty;
-            row.tooltip = path;
+        private void ToggleBranch(TargetNode node)
+        {
+            if (searchingTargets || node.Children.Count == 0)
+                return;
+
+            if (!collapsedGroups.Add(node.Key))
+                collapsedGroups.Remove(node.Key);
+            FilterTargets();
         }
 
         private void AddTab(int index, string name, VisualElement panel, Func<bool> isAvailable)
         {
-            var button = new ToolbarButton(() =>
+            var button = CreateChoice(name, () =>
             {
                 activeTab = index;
                 workspace.scrollOffset = Vector2.zero;
                 SetStatus(null, HelpBoxMessageType.Info);
                 UpdateWorkspace();
                 RefreshActivePanel();
-            })
-            {
-                text = name,
-                style = { flexGrow = 1, minHeight = 24, marginBottom = 0, borderBottomWidth = 2 }
-            };
+            });
             tabs[index] = (button, panel, isAvailable);
             tabBar.Add(button);
+            panel.AddToClassList("cheats-panel");
             workspace.Add(panel);
         }
+
+                    internal static Button CreateChoice(string label, Action clicked) =>
+            FrameworkEditorTheme.CreateChoice(label, clicked);
+
+        internal static void SetChoiceSelected(Button button, bool selected) =>
+            FrameworkEditorTheme.SetSelected(button, selected);
+
+        internal static Button StyleAction(Button button, bool primary = false, bool destructive = false) =>
+            FrameworkEditorTheme.StyleAction(button, primary, destructive);
 
         internal static VisualElement CreateRow() => new()
         {
@@ -264,7 +386,8 @@ namespace PJDev.DevelopKit.Framework.Editors
             targetObjects.Clear();
             targets.Clear();
             targetPaths.Clear();
-            targetGroups.Clear();
+            targetNodes.Clear();
+            sceneNodes.Clear();
             if (EditorApplication.isPlaying)
             {
                 CollectTargets<ObjectInventorySystem>();
@@ -275,11 +398,14 @@ namespace PJDev.DevelopKit.Framework.Editors
                 targets.AddRange(targetObjects);
                 foreach (GameObject candidate in targets)
                 {
-                    string path = GetHierarchyPath(candidate);
-                    targetPaths.Add(candidate, path);
-                    targetGroups.Add(candidate, (candidate.transform.parent, candidate.scene, path.Substring(0, path.LastIndexOf('/'))));
+                    TargetNode node = GetTargetNode(candidate, candidate.scene);
+                    node.IsTarget = true;
+                    targetPaths.Add(candidate, node.Path);
                 }
-                targets.Sort(CompareTargets);
+                sceneNodes.Sort(CompareTargetNodes);
+                foreach (TargetNode node in targetNodes.Values)
+                    node.Children.Sort(CompareTargetNodes);
+                collapsedGroups.RemoveWhere(key => !targetNodes.ContainsKey(key));
             }
 
             if (!ReferenceEquals(target, null) && !targetObjects.Contains(target))
@@ -290,41 +416,55 @@ namespace PJDev.DevelopKit.Framework.Editors
         private void FilterTargets()
         {
             string query = targetSearch.value?.Trim() ?? string.Empty;
+            searchingTargets = query.Length > 0;
             targetRows.Clear();
             visibleTargetCount = 0;
-            selectedTargetRow = -1;
-            (Transform Parent, Scene Scene, string Path)? previousGroup = null;
+            foreach (TargetNode node in targetNodes.Values)
+                node.MatchesSearch = !searchingTargets;
+
             foreach (GameObject candidate in targets)
             {
-                if (candidate == null || (query.Length != 0 &&
-                    targetPaths[candidate].IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0))
+                if (candidate == null || !targetNodes.TryGetValue((candidate, candidate.scene), out TargetNode match) ||
+                    (searchingTargets && match.Path.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0))
                     continue;
-
-                var group = targetGroups[candidate];
-                if (!previousGroup.HasValue || !previousGroup.Value.Equals(group))
-                    targetRows.Add((null, group));
 
                 visibleTargetCount++;
-                previousGroup = group;
-                if (collapsedGroups.Contains((group.Parent, group.Scene)))
-                    continue;
-                if (candidate == target)
-                    selectedTargetRow = targetRows.Count;
-                targetRows.Add((candidate, null));
+                for (TargetNode node = match; node != null && !node.MatchesSearch; node = node.Parent)
+                    node.MatchesSearch = true;
             }
+
+            foreach (TargetNode scene in sceneNodes)
+                AddVisibleTargetRows(scene);
 
             bool found = visibleTargetCount > 0;
             targetList.style.display = found ? DisplayStyle.Flex : DisplayStyle.None;
             noMatches.style.display = found ? DisplayStyle.None : DisplayStyle.Flex;
-            RestoreTargetSelection();
             targetList.RefreshItems();
             UpdateTargetHeading();
             Rect bounds = layout.contentRect;
             UpdateLayout(bounds.width, bounds.height);
         }
 
-        private void RestoreTargetSelection() =>
-            targetList.SetSelectionWithoutNotify(selectedTargetRow >= 0 ? new[] { selectedTargetRow } : Array.Empty<int>());
+        private void AddVisibleTargetRows(TargetNode node)
+        {
+            if (!node.MatchesSearch)
+                return;
+
+            targetRows.Add(node);
+            if (searchingTargets || !collapsedGroups.Contains(node.Key))
+                foreach (TargetNode child in node.Children)
+                    AddVisibleTargetRows(child);
+        }
+
+        private void RefreshTargetRow(GameObject value)
+        {
+            if (value == null || !targetNodes.TryGetValue((value, value.scene), out TargetNode node))
+                return;
+
+            int index = targetRows.IndexOf(node);
+            if (index >= 0)
+                targetList.RefreshItem(index);
+        }
 
         private void UpdateTargetHeading()
         {
@@ -345,27 +485,32 @@ namespace PJDev.DevelopKit.Framework.Editors
             }
         }
 
-        private int CompareTargets(GameObject left, GameObject right)
+        private TargetNode GetTargetNode(GameObject value, Scene scene)
         {
-            var leftGroup = targetGroups[left];
-            var rightGroup = targetGroups[right];
-            int groupOrder = string.CompareOrdinal(leftGroup.Path, rightGroup.Path);
-            if (groupOrder == 0)
-                groupOrder = leftGroup.Scene.GetHashCode().CompareTo(rightGroup.Scene.GetHashCode());
-            if (groupOrder == 0 && leftGroup.Parent != rightGroup.Parent)
-                groupOrder = (leftGroup.Parent?.GetHashCode() ?? 0).CompareTo(rightGroup.Parent?.GetHashCode() ?? 0);
-            if (groupOrder != 0)
-                return groupOrder;
-            int order = string.Compare(left.name, right.name, StringComparison.OrdinalIgnoreCase);
-            return order != 0 ? order : string.CompareOrdinal(targetPaths[left], targetPaths[right]);
+            var key = (value, scene);
+            if (targetNodes.TryGetValue(key, out TargetNode existing))
+                return existing;
+
+            Transform parentTransform = value != null ? value.transform.parent : null;
+            TargetNode parent = value != null ? GetTargetNode(parentTransform != null ? parentTransform.gameObject : null, scene) : null;
+            string name = value != null ? value.name : scene.name;
+            var node = new TargetNode
+            {
+                Key = key, Name = name, Parent = parent,
+                Path = parent != null ? parent.Path + "/" + name : name,
+                Depth = parent != null ? parent.Depth + 1 : 0
+            };
+            targetNodes.Add(key, node);
+            (parent != null ? parent.Children : sceneNodes).Add(node);
+            return node;
         }
 
-        private static string GetHierarchyPath(GameObject value)
+        private static int CompareTargetNodes(TargetNode left, TargetNode right)
         {
-            string path = value.name;
-            for (Transform parent = value.transform.parent; parent != null; parent = parent.parent)
-                path = $"{parent.name}/{path}";
-            return $"{value.scene.name}/{path}";
+            if (left.Key.Object != null && right.Key.Object != null)
+                return left.Key.Object.transform.GetSiblingIndex().CompareTo(right.Key.Object.transform.GetSiblingIndex());
+            int order = string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase);
+            return order != 0 ? order : left.Key.Scene.GetHashCode().CompareTo(right.Key.Scene.GetHashCode());
         }
 
         private static bool IsSceneObject(GameObject value) =>
@@ -520,8 +665,7 @@ namespace PJDev.DevelopKit.Framework.Editors
                 bool selected = activeTab == i;
                 bool hasSystem = isAvailable();
                 button.SetEnabled(hasSystem);
-                button.style.borderBottomColor = selected ? new StyleColor(new Color(0.27f, 0.56f, 0.85f)) : Color.clear;
-                button.style.unityFontStyleAndWeight = selected ? FontStyle.Bold : FontStyle.Normal;
+                SetChoiceSelected(button, selected && hasSystem);
                 button.tooltip = hasSystem ? null : "Not found on the target";
                 panel.style.display = playing && hasTarget && selected && hasSystem ? DisplayStyle.Flex : DisplayStyle.None;
                 if (selected)

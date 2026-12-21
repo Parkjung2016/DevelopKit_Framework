@@ -190,7 +190,7 @@
 
 .gt-tree-row-selected {
 
-    background-color: rgba(56, 132, 255, 0.32);
+    background-color: #29486e;
 
 }
 
@@ -198,7 +198,7 @@
 
 .gt-tree-row-selected:hover {
 
-    background-color: rgba(56, 132, 255, 0.38);
+    background-color: #345b88;
 
 }
 
@@ -372,6 +372,22 @@
     color: rgba(255, 255, 255, 0.82);
 
 }
+
+.pjdev-light .gt-tree-row:hover { background-color: #d8e2ef; }
+.pjdev-light .gt-tree-row-selected,
+.pjdev-light .gt-tree-row-selected:hover { background-color: #c0d4f0; color: #152d4e; }
+.pjdev-light .gt-tree-foldout:hover { background-color: #b9c8db; }
+.pjdev-light .gt-panel-title,
+.pjdev-light .gt-detail-value,
+.pjdev-light .gt-detail-multi-item,
+.pjdev-light .gt-picker-description { color: #273344; }
+.pjdev-light .gt-tree-source,
+.pjdev-light .gt-detail-label,
+.pjdev-light .gt-picker-hint,
+.pjdev-light .gt-empty-state { color: #4f5f70; }
+.pjdev-light .gt-source-empty-hint { color: #704a19; }
+.pjdev-light .gt-validation-error { color: #8a2f2b; }
+.pjdev-light .gt-filter-banner { color: #236644; }
 
 
 

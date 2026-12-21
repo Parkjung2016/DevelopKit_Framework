@@ -89,6 +89,8 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
             UISystemEditorUI.PreferWindowLayout = true;
             rootVisualElement.Clear();
             rootVisualElement.style.flexGrow = 1;
+            FrameworkEditorTheme.Apply(rootVisualElement);
+            rootVisualElement.AddToClassList("pjdev-surface");
 
             var root = new VisualElement();
             root.style.flexGrow = 1;
@@ -139,7 +141,10 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
 
         private VisualElement BuildToolbar()
         {
-            var toolbar = UISystemEditorUI.BuildActionPanel();
+            var toolbar = new VisualElement();
+            toolbar.AddToClassList("pjdev-toolbar");
+            toolbar.style.paddingTop = toolbar.style.paddingBottom = 6;
+            toolbar.style.paddingLeft = toolbar.style.paddingRight = 8;
             toolbar.style.marginBottom = 6;
             toolbar.style.flexDirection = FlexDirection.Row;
             toolbar.style.flexWrap = Wrap.Wrap;
@@ -223,7 +228,8 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
             navigation.style.flexWrap = Wrap.Wrap;
             navigation.style.flexShrink = 0;
             navigation.style.borderBottomWidth = 1;
-            navigation.style.borderBottomColor = new Color(0.2f, 0.2f, 0.2f);
+            navigation.style.paddingLeft = navigation.style.paddingRight = 6;
+            navigation.AddToClassList("pjdev-toolbar");
 
             content = new VisualElement();
             content.style.flexGrow = 1;
@@ -248,14 +254,10 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
 
         private Button CreateNavButton(string label, Tab tab)
         {
-            var button = new Button(() => SelectTab(tab)) { text = label };
+            var button = FrameworkEditorTheme.CreateChoice(label, () => SelectTab(tab));
             button.name = $"nav-{(int)tab}";
-            button.style.height = 28;
-            button.style.marginBottom = 4;
-            button.style.unityTextAlign = TextAnchor.MiddleCenter;
-            button.style.paddingLeft = 10;
-            button.style.paddingRight = 10;
-            UpdateNavButtonStyle(button, tab == activeTab);
+            button.userData = tab;
+            FrameworkEditorTheme.SetSelected(button, tab == activeTab);
             return button;
         }
 
@@ -271,31 +273,8 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
         {
             for (int i = 0; i < navHost.childCount; i++)
             {
-                if (navHost[i] is not Button button)
-                    continue;
-
-                string name = button.name;
-                if (!name.StartsWith("nav-"))
-                    continue;
-
-                Tab tab = (Tab)int.Parse(name.Substring("nav-".Length));
-                UpdateNavButtonStyle(button, tab == activeTab);
-            }
-        }
-
-        private static void UpdateNavButtonStyle(Button button, bool selected)
-        {
-            if (selected)
-            {
-                button.style.backgroundColor = new Color(0.2f, 0.45f, 0.7f, 0.35f);
-                button.style.color = new Color(0.9f, 0.95f, 1f);
-                button.style.unityFontStyleAndWeight = FontStyle.Bold;
-            }
-            else
-            {
-                button.style.backgroundColor = new Color(0f, 0f, 0f, 0.08f);
-                button.style.color = StyleKeyword.Null;
-                button.style.unityFontStyleAndWeight = FontStyle.Normal;
+                if (navHost[i] is Button button && button.userData is Tab tab)
+                    FrameworkEditorTheme.SetSelected(button, tab == activeTab);
             }
         }
 
@@ -464,8 +443,7 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
 
         private static Button CreateToolbarButton(string text, System.Action action, bool primary = false)
         {
-            var button = new Button(action) { text = text };
-            button.style.height = 22;
+            var button = FrameworkEditorTheme.StyleAction(new Button(action) { text = text }, primary);
             button.style.marginRight = 4;
             button.style.marginBottom = 2;
             if (primary)

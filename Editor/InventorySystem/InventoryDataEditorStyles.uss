@@ -41,6 +41,9 @@
     flex-grow: 1;
 }
 
+.pjdev-dark .inv-top-toolbar, .pjdev-dark .inv-nav { background-color: #272a2e; border-color: #414650; }
+.pjdev-light .inv-top-toolbar, .pjdev-light .inv-nav { background-color: #d8dde4; border-color: #aeb8c5; }
+
 .inv-body {
     flex-direction: row;
     flex-grow: 1;

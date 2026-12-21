@@ -45,7 +45,7 @@ namespace PJDev.DevelopKit.Framework.Editors
         private Button pinAllButton;
         private Button unpinAllButton;
         private Button resetOrderButton;
-        private ToolbarToggle pinnedOnly;
+        private Toggle pinnedOnly;
         private int visiblePinnedCount;
 #endif
 
@@ -219,6 +219,8 @@ namespace PJDev.DevelopKit.Framework.Editors
         {
             VisualElement root = rootVisualElement;
             root.Clear();
+            FrameworkEditorTheme.Apply(root);
+            root.AddToClassList("pjdev-surface");
             root.UnregisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
             root.style.paddingTop = root.style.paddingBottom = 6;
             root.style.paddingLeft = root.style.paddingRight = 8;
@@ -232,7 +234,8 @@ namespace PJDev.DevelopKit.Framework.Editors
 #if UNITY_6000_3_OR_NEWER
             var pinActions = new VisualElement { style = { flexDirection = FlexDirection.Row,
                 flexWrap = Wrap.Wrap, alignItems = Align.Center, marginBottom = 4 } };
-            pinnedOnly = new ToolbarToggle { text = "Pinned Only", tooltip = "Show pinned tools in toolbar order. Drag to reorder." };
+            pinnedOnly = new Toggle { text = "Pinned only", tooltip = "Show pinned tools in toolbar order. Drag to reorder." };
+            pinnedOnly.style.marginRight = 8;
             pinnedOnly.RegisterValueChangedCallback(_ => Filter(search.value));
             pinActions.Add(pinnedOnly);
             pinActions.Add(new VisualElement { style = { flexGrow = 1 } });
@@ -265,6 +268,7 @@ namespace PJDev.DevelopKit.Framework.Editors
                 showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly,
                 style = { flexGrow = 1, minHeight = 0 }
             };
+            results.AddToClassList("pjdev-list");
             results.itemsChosen += _ => OpenSelected();
 #if UNITY_6000_3_OR_NEWER
             results.reorderMode = ListViewReorderMode.Animated;
@@ -278,7 +282,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             empty.style.flexGrow = 1;
             empty.style.unityTextAlign = TextAnchor.MiddleCenter;
             root.Add(empty);
-            openButton = new Button(OpenSelected) { text = "Open" };
+            openButton = FrameworkEditorTheme.StyleAction(new Button(OpenSelected) { text = "Open" }, primary: true);
             openButton.style.alignSelf = Align.FlexEnd;
             openButton.style.minWidth = 80;
             root.Add(openButton);

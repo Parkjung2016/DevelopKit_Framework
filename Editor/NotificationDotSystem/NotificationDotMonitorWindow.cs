@@ -75,8 +75,8 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Editor
                 includeInactive = GUILayout.Toggle(
                     includeInactive,
                     new GUIContent("Inactive", "Show notifications with a total count of 0."),
-                    EditorStyles.toolbarButton,
-                    GUILayout.Width(66f));
+                    EditorStyles.toggle,
+                    GUILayout.Width(76f));
 
                 using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))
                 {

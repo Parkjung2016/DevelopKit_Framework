@@ -1,0 +1,62 @@
+.cheats-dark .cheats-sidebar { background-color: #272a2e; }
+.cheats-light .cheats-sidebar { background-color: #d8dde4; }
+.cheats-heading {
+    font-size: 12px;
+    -unity-font-style: bold;
+    margin-left: 2px;
+    margin-bottom: 4px;
+}
+.cheats-navigation {
+    margin-top: 8px;
+    margin-bottom: 3px;
+    flex-shrink: 0;
+}
+.cheats-navigation .cheats-choice {
+    min-width: 66px;
+    flex-grow: 1;
+    flex-basis: 0;
+}
+.cheats-modes { margin-right: 8px; flex-shrink: 0; }
+.cheats-modes .cheats-choice { min-width: 58px; margin-left: 0; margin-right: 0; }
+.cheats-modes .cheats-mode-first { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.cheats-modes .cheats-mode-last { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.cheats-target-row { border-left-width: 3px; border-left-color: transparent; }
+.cheats-ancestor { opacity: 0.8; }
+.cheats-fold {
+    width: 18px;
+    height: 20px;
+    flex-shrink: 0;
+    margin: 0 3px 0 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 3px;
+    background-color: transparent;
+    align-items: center;
+    justify-content: center;
+}
+.cheats-dark .cheats-fold:hover, .cheats-dark .cheats-fold:focus { background-color: #414957; }
+.cheats-light .cheats-fold:hover, .cheats-light .cheats-fold:focus { background-color: #b9c8db; }
+.cheats-chevron {
+    width: 6px;
+    height: 6px;
+    border-right-width: 1px;
+    border-top-width: 1px;
+    rotate: 45deg;
+}
+.cheats-expanded .cheats-chevron { rotate: 135deg; }
+.cheats-dark .cheats-chevron { border-color: #b5c4d8; }
+.cheats-light .cheats-chevron { border-color: #435872; }
+.cheats-dark .cheats-group { background-color: #30353c; }
+.cheats-light .cheats-group { background-color: #cbd3de; }
+.cheats-dark .cheats-targets .cheats-current-target { background-color: #29486e; color: #ffffff; }
+.cheats-light .cheats-targets .cheats-current-target { background-color: #c0d4f0; color: #152d4e; }
+.cheats-targets .cheats-current-target { border-left-color: #548dd0; }
+
+.cheats-panel > * { margin-bottom: 4px; }
+.cheats-list {
+    border-width: 1px;
+    border-radius: 4px;
+    overflow: hidden;
+}
+.cheats-dark .cheats-list { border-color: #414650; }
+.cheats-light .cheats-list { border-color: #aeb8c5; }

@@ -46,6 +46,7 @@ namespace PJDev.DevelopKit.Framework.Editors
                     BindItemRow(row, item.Id, item.Name, $"x{item.Count}");
                 }
             };
+            ownedList.AddToClassList("cheats-list");
             Add(ownedList);
             Add(ownedSummary);
             var removal = GameplayCheatsWindow.CreateRow();
@@ -53,6 +54,8 @@ namespace PJDev.DevelopKit.Framework.Editors
             remove = new Button(() => run("Remove item", () => RemoveSelected(all: false))) { text = "Remove" };
             removeAll = new Button(() => run("Remove all", () => RemoveSelected(all: true)))
                 { text = "Remove All", tooltip = "Remove this item from the selected container only" };
+            GameplayCheatsWindow.StyleAction(remove);
+            GameplayCheatsWindow.StyleAction(removeAll, destructive: true);
             removal.Add(remove);
             removal.Add(removeAll);
             Add(removal);
@@ -79,6 +82,7 @@ namespace PJDev.DevelopKit.Framework.Editors
                 if (index >= 0 && index < matches.Count)
                     itemId.value = matches[index].Id;
             };
+            list.AddToClassList("cheats-list");
             Add(list);
             Add(countLabel);
             var actions = GameplayCheatsWindow.CreateRow();
@@ -87,7 +91,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             add = new Button(() => run("Add item", () =>
                 inventory.TryAddItemToContainer(destination.value, itemId.value, amount.value)))
                 { text = "Add Item", style = { minHeight = 22 } };
-            actions.Add(add);
+            actions.Add(GameplayCheatsWindow.StyleAction(add, primary: true));
             Add(actions);
             search.RegisterValueChangedCallback(_ => Filter());
             itemId.RegisterValueChangedCallback(_ => UpdateAction());

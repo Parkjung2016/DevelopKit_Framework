@@ -41,14 +41,14 @@ namespace PJDev.DevelopKit.Framework.Editors
             fields.Add(Heading("Base Value"));
             var baseRow = GameplayCheatsWindow.CreateRow();
             GameplayCheatsWindow.AddField(baseRow, baseValue, 110, 42);
-            baseRow.Add(new Button(() => run("Base value", () =>
+            baseRow.Add(GameplayCheatsWindow.StyleAction(new Button(() => run("Base value", () =>
             {
                 Stat stat = RequireStat();
                 target.SetBaseValue(stat.Id, ReadFinite(baseValue));
                 baseDirty = false;
                 baseValue.SetValueWithoutNotify(stat.BaseValue);
             }))
-                { text = "Set Base" });
+                { text = "Set Base" }, primary: true));
             fields.Add(baseRow);
             fields.Add(Heading("Cheat Modifier"));
             var values = GameplayCheatsWindow.CreateRow();
@@ -56,21 +56,22 @@ namespace PJDev.DevelopKit.Framework.Editors
             GameplayCheatsWindow.AddField(values, percent, 125, 76);
             fields.Add(values);
             var actions = GameplayCheatsWindow.CreateRow();
-            actions.Add(new Button(() => run("Cheat modifier", () =>
+            actions.Add(GameplayCheatsWindow.StyleAction(new Button(() => run("Cheat modifier", () =>
             {
                 Stat stat = RequireStat();
                 target.SetModifier(stat.Id, CheatModifier.Key, new StatModifier(ReadFinite(flat), ReadFinite(percent)));
                 SyncModifierFields(stat);
             }))
-                { text = "Set Modifier" });
+                { text = "Set Modifier" }, primary: true));
             remove = new Button(() => run("Cheat modifier removal", () =>
             {
                 Stat stat = RequireStat();
                 target.RemoveModifiers(stat.Id, CheatModifier.Key);
                 SyncModifierFields(stat);
             })) { text = "Clear Modifier", tooltip = "Remove only the modifier applied by this tool" };
-            actions.Add(remove);
-            actions.Add(new Button(ReloadValues) { text = "Reset Inputs", tooltip = "Discard edits and show the live values" });
+            actions.Add(GameplayCheatsWindow.StyleAction(remove, destructive: true));
+            actions.Add(GameplayCheatsWindow.StyleAction(
+                new Button(ReloadValues) { text = "Reset Inputs", tooltip = "Discard edits and show the live values" }));
             fields.Add(actions);
             Add(fields);
 

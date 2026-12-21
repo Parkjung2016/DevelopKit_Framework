@@ -88,55 +88,14 @@
     flex-shrink: 0;
 }
 
-.save-list-header {
-    height: 25px;
-    flex-direction: row;
-    align-items: center;
-    padding-left: 8px;
-    padding-right: 8px;
-    background-color: rgb(40, 40, 40);
-    border-bottom-width: 1px;
-    border-bottom-color: rgb(64, 64, 64);
-    -unity-font-style: bold;
-}
-
-.save-row {
-    height: 26px;
-    flex-direction: row;
-    align-items: center;
-    padding-left: 8px;
-    padding-right: 8px;
-}
-
-.save-cell-status {
-    width: 72px;
-}
-
-.save-cell-slot {
+.save-cell {
     min-width: 0;
     flex-grow: 1;
+    padding-left: 6px;
+    -unity-text-align: middle-left;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.save-cell-encryption {
-    width: 86px;
-}
-
-.save-cell-size {
-    width: 86px;
-    -unity-text-align: middle-right;
-}
-
-.save-cell-date {
-    width: 145px;
-    -unity-text-align: middle-right;
-}
-
-.save-compact .save-cell-encryption,
-.save-compact .save-cell-date {
-    display: none;
 }
 
 .save-empty {
@@ -176,3 +135,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+.save-light { background-color: #ecf0f4; color: #283240; }
+.save-light .save-header,
+.save-light .save-config,
+.save-light .save-search-row,
+.save-light .save-details { border-color: #c5ced8; }
+.save-light .save-details { background-color: #e2e8ee; }
+.save-light .save-status,
+.save-light .save-count,
+.save-light .save-details-line { color: #4f5f70; }
+.save-light .save-valid { color: #236644; }
+.save-light .save-invalid { color: #a33333; }

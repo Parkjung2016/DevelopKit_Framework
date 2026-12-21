@@ -1,0 +1,33 @@
+.pjdev-surface.pjdev-dark { background-color: #202225; }
+.pjdev-surface.pjdev-light { background-color: #e4e7eb; }
+.pjdev-dark .pjdev-toolbar { background-color: #272a2e; border-color: #414650; }
+.pjdev-light .pjdev-toolbar { background-color: #d8dde4; border-color: #aeb8c5; }
+.cheats-choice {
+    height: 28px;
+    padding-left: 9px;
+    padding-right: 9px;
+    margin: 2px;
+    border-width: 1px;
+    border-radius: 5px;
+    -unity-text-align: middle-center;
+}
+.pjdev-dark .cheats-choice { background-color: #2c3036; border-color: #434851; color: #d6dce5; }
+.pjdev-dark .cheats-choice:hover { background-color: #3a414b; }
+.pjdev-light .cheats-choice { background-color: #f1f3f6; border-color: #b6bfcc; color: #273344; }
+.pjdev-light .cheats-choice:hover { background-color: #e0e7f1; }
+.pjdev-dark .cheats-choice.cheats-selected,
+.pjdev-light .cheats-choice.cheats-selected {
+    background-color: #245387;
+    border-color: #5688c1;
+    color: #ffffff;
+    -unity-font-style: bold;
+}
+.cheats-choice:focus { border-color: #77a9e2; }
+.cheats-choice:disabled, .cheats-action:disabled { opacity: 0.46; }
+.cheats-action { min-height: 24px; padding-left: 8px; padding-right: 8px; border-radius: 4px; }
+.cheats-primary { background-color: #285884; border-color: #5688c1; color: #ffffff; }
+.cheats-primary:hover { background-color: #346da2; }
+.pjdev-dark .cheats-danger { color: #ffbab2; }
+.pjdev-light .cheats-danger { color: #8a2f2b; }
+.pjdev-dark .pjdev-list .unity-collection-view__item--selected { background-color: #29486e; color: #ffffff; }
+.pjdev-light .pjdev-list .unity-collection-view__item--selected { background-color: #c0d4f0; color: #152d4e; }
