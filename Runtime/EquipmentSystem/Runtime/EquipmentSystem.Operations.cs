@@ -5,6 +5,26 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 {
     public sealed partial class EquipmentSystem
     {
+        /// <summary>가방을 거치지 않고 빈 장비 슬롯에 새 아이템을 하나 장착합니다.</summary>
+        public InventoryChangeResult TryEquipItem(int itemId, int equipSlotIndex)
+        {
+            if (!TryGetEquipmentContainer(out InventoryContainer container))
+                return InventoryChangeResult.Fail(InventoryChangeType.Add, InventoryFailReason.ContainerNotFound,
+                    itemId, 1, primarySlotIndex: equipSlotIndex);
+
+            if (!container.TryGetSlot(equipSlotIndex, out InventorySlot slot))
+                return InventoryChangeResult.Fail(InventoryChangeType.Add, InventoryFailReason.InvalidSlotIndex,
+                    itemId, 1, primarySlotIndex: equipSlotIndex);
+
+            if (!slot.IsEmpty)
+                return InventoryChangeResult.Fail(InventoryChangeType.Add, InventoryFailReason.NoSpace,
+                    itemId, 1, primarySlotIndex: equipSlotIndex);
+
+            InventoryChangeResult result = container.TryAddItemToSlot(equipSlotIndex, itemId, 1);
+            ApplySlotResult(container, equipSlotIndex, slot.Stack, null, -1, result, equipping: true);
+            return result;
+        }
+
         public InventoryChangeResult TryEquipFromContainer(
             string sourceContainerId,
             int sourceSlotIndex,
@@ -20,7 +40,7 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                 return InventoryChangeResult.Fail(InventoryChangeType.Move, InventoryFailReason.InvalidSlotIndex, secondarySlotIndex: equipSlotIndex);
 
             InventoryChangeResult result = group.TryMoveBetween(sourceContainerId, sourceSlotIndex, equipmentContainerId, equipSlotIndex);
-            ApplyMoveResult(equipmentContainer, equipSlotIndex, equipSlot.Stack, sourceContainerId, sourceSlotIndex, result, equipping: true);
+            ApplySlotResult(equipmentContainer, equipSlotIndex, equipSlot.Stack, sourceContainerId, sourceSlotIndex, result, equipping: true);
             return result;
         }
 
@@ -43,7 +63,7 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                 equipSlotIndex,
                 targetContainerId,
                 targetSlotIndex);
-            ApplyMoveResult(equipmentContainer, equipSlotIndex, equipSlot.Stack, targetContainerId, targetSlotIndex, result, equipping: false);
+            ApplySlotResult(equipmentContainer, equipSlotIndex, equipSlot.Stack, targetContainerId, targetSlotIndex, result, equipping: false);
             return result;
         }
 

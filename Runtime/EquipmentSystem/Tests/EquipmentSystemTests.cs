@@ -215,6 +215,26 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
             Assert.AreEqual(1, effectApplier.EquipCount);
         }
         [Test]
+        public void TryEquipItem_UsesSlotRulesAndPublishesEquipWithoutChangingTheBag()
+        {
+            int itemId = EquipmentTestValues.WeaponItemId;
+            var changes = new System.Collections.Generic.List<EquipmentChangeType>();
+            equipmentSystem.OnEquipmentChanged += args => changes.Add(args.ChangeType);
+            main.TryAddItemToSlot(0, itemId, 1);
+
+            Assert.AreEqual(InventoryFailReason.SlotRuleDenied, equipmentSystem.TryEquipItem(itemId, 1).Reason);
+            Assert.IsTrue(equipmentSystem.TryEquipItem(itemId, 0).Success);
+            long equippedInstance = equipment.GetSlot(0).Stack.InstanceId;
+            Assert.AreEqual(InventoryFailReason.NoSpace, equipmentSystem.TryEquipItem(itemId, 0).Reason);
+
+            Assert.AreEqual(1, main.GetItemCount(itemId));
+            Assert.AreEqual(itemId, equipment.GetSlot(0).Stack.ItemId);
+            Assert.AreEqual(equippedInstance, equipment.GetSlot(0).Stack.InstanceId);
+            Assert.AreEqual(1, effectApplier.EquipCount);
+            CollectionAssert.AreEqual(new[] { EquipmentChangeType.Equip }, changes);
+        }
+
+        [Test]
         public void MoveBetweenEquipmentAndInventory_PublishesEffectsBeforeChangeEvent()
         {
             main.TryAddItemToSlot(0, EquipmentTestValues.WeaponItemId, 1);

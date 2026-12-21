@@ -94,6 +94,48 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 
         public void Clear() => ReleaseRuntime();
 
+        /// <summary>가방을 거치지 않고 빈 장비 슬롯에 새 아이템을 하나 장착합니다.</summary>
+        public InventoryChangeResult TryEquipItem(int itemId, int equipSlotIndex)
+        {
+            if (!TryGetRuntime(out EquipmentSystem service, out _))
+                return CreateNotReadyResult(InventoryChangeType.Add);
+
+            return Complete(service.TryEquipItem(itemId, equipSlotIndex));
+        }
+
+        /// <summary>슬롯 카테고리로 새 아이템을 장착합니다. 같은 카테고리가 여러 개면 occurrence로 구분합니다.</summary>
+        public InventoryChangeResult TryEquipItem(int itemId, string slotCategory, int occurrence = 0)
+        {
+            if (!TryGetRuntime(out EquipmentSystem service, out _))
+                return CreateNotReadyResult(InventoryChangeType.Add);
+
+            if (!TryGetEquipSlotIndex(slotCategory, out int index, occurrence))
+                return InventoryChangeResult.Fail(InventoryChangeType.Add, InventoryFailReason.InvalidSlotIndex, itemId, 1);
+
+            return Complete(service.TryEquipItem(itemId, index));
+        }
+
+        /// <summary>설정에서 같은 카테고리의 슬롯을 찾습니다. occurrence는 0부터 시작합니다.</summary>
+        public bool TryGetEquipSlotIndex(string slotCategory, out int index, int occurrence = 0)
+        {
+            index = -1;
+            if (equipment == null || setup == null || slotCategory == null || occurrence < 0)
+                return false;
+
+            int slotCount = equipment.SlotCount;
+            for (int i = 0; i < slotCount; i++)
+            {
+                if (!setup.TryGetSlotCategory(i, out string category) ||
+                    !string.Equals(category, slotCategory, StringComparison.Ordinal) || occurrence-- != 0)
+                    continue;
+
+                index = i;
+                return true;
+            }
+
+            return false;
+        }
+
         private void ReportInitializationError(string message)
         {
             InitializationError = message;

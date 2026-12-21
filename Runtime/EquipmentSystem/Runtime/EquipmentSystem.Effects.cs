@@ -4,7 +4,7 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 {
     public sealed partial class EquipmentSystem
     {
-        private void ApplyMoveResult(
+        private void ApplySlotResult(
             InventoryContainer container,
             int equipSlotIndex,
             in ItemStack previousStack,
