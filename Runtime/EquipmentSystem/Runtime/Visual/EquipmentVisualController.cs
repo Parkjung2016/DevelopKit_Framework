@@ -83,7 +83,29 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                     socketItem));
         }
 
-        public void Unequip(int equipSlotIndex) => ClearSlot(equipSlotIndex);
+        public void Unequip(int equipSlotIndex)
+        {
+            ClearSlot(equipSlotIndex);
+
+            // 컨트롤러 밖에서 소켓에 붙인 장비도 슬롯이 비면 정리합니다.
+            if (TryGetSocketKey(equipSlotIndex, out string key) &&
+                socketSystem.TryGetSocket(key, out ObjectSocket socket) && socket != null &&
+                !HasTrackedVisual(socket) && socket.CurrentItem is { } attached)
+            {
+                socket.ClearItem();
+                DetachFromSocket(attached, socket);
+                ReleaseVisual(attached, spawner);
+            }
+        }
+
+        private bool HasTrackedVisual(ObjectSocket socket)
+        {
+            foreach (SlotVisualState state in slotStates.Values)
+                if (state.Socket == socket && ReferenceEquals(state.SocketItem, socket.CurrentItem))
+                    return true;
+
+            return false;
+        }
 
         public void ClearAll()
         {
@@ -131,7 +153,7 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             if (spawnGeneration != state.SpawnGeneration)
             {
                 if (socketItem != null)
-                    spawnOwner.Release(socketItem);
+                    ReleaseVisual(socketItem, spawnOwner);
                 return;
             }
 
@@ -140,7 +162,7 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 
             if (socketItem.SocketTransform == null || state.Socket == null)
             {
-                spawnOwner.Release(socketItem);
+                ReleaseVisual(socketItem, spawnOwner);
                 return;
             }
 
@@ -177,6 +199,23 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 
             if (socket != null && ReferenceEquals(socket.CurrentItem, item))
                 socket.ClearItem();
+
+            DetachFromSocket(item, socket);
+            ReleaseVisual(item, owner);
+        }
+
+        private static void DetachFromSocket(ISocketItem item, ObjectSocket socket)
+        {
+            Transform visual = item.SocketTransform;
+            if (socket != null && visual != null && visual.parent == socket.transform)
+                visual.SetParent(null, true);
+        }
+
+        private static void ReleaseVisual(ISocketItem item, IEquipmentVisualSpawner owner)
+        {
+            Transform visual = item.SocketTransform;
+            if (visual != null && visual.gameObject.activeSelf)
+                visual.gameObject.SetActive(false);
 
             owner.Release(item);
         }

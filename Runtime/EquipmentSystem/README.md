@@ -135,8 +135,8 @@ public void Setup(in EquipmentVisualSpawnRequest request)
 
 ## Inventory 연동
 
-1. `InventorySetupSO.ContainerConfigs`에 장비 컨테이너를 등록하거나, `EquipmentSetupSO.CreateContainer()`로 생성한 컨테이너를 `InventoryGroup`에 등록합니다.
-2. 장비 컨테이너는 `EquipmentSlotRule`을 사용해야 슬롯별 카테고리가 적용됩니다.
+1. `EquipmentSetupSO.ContainerId`는 기본 인벤토리와 다른 ID를 사용합니다. 해당 ID의 컨테이너가 없으면 장비 시스템이 초기화할 때 생성합니다.
+2. 장비 컨테이너를 직접 등록하는 경우에는 `EquipmentSlotRule`을 사용해야 슬롯별 카테고리가 적용됩니다.
 3. `ObjectEquipmentSystem.Initialize(inventorySystem, setup)` 후 `TryEquipFromInventory` 등을 호출합니다.
 
 Inspector에 장비 Setup이 있으면 자동 초기화됩니다. Inventory를 비워 두면 같은 오브젝트, 부모, 자식 순으로 찾습니다. Inventory와 Equipment가 서로 다른 자식에 있다면 `Character Root`에 캐릭터 루트를 지정하거나 Inventory를 직접 연결하세요. 한 캐릭터에 Inventory가 여러 개라면 직접 연결하는 편이 확실합니다.

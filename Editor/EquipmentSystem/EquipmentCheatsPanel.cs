@@ -14,6 +14,7 @@ namespace PJDev.DevelopKit.Framework.Editors
         private readonly PopupField<string> source = new("Inventory Slot");
         private readonly PopupField<string> slot = new("Equipment Slot");
         private readonly Label state = new() { style = { opacity = 0.75f, whiteSpace = WhiteSpace.Normal } };
+        private readonly VisualElement fields = new();
         private readonly Button equip;
         private readonly Button unequip;
         private ObjectEquipmentSystem equipment;
@@ -21,8 +22,8 @@ namespace PJDev.DevelopKit.Framework.Editors
         internal EquipmentCheatsPanel(Action<string, Func<InventoryChangeResult>> run)
         {
             Add(state);
-            Add(slot);
-            Add(source);
+            fields.Add(slot);
+            fields.Add(source);
 
             var actions = GameplayCheatsWindow.CreateRow();
             equip = new Button(() => run("Equip", () =>
@@ -31,7 +32,8 @@ namespace PJDev.DevelopKit.Framework.Editors
                 equipment.TryUnequipToFirstInventorySlot(slot.index))) { text = "Unequip" };
             actions.Add(equip);
             actions.Add(unequip);
-            Add(actions);
+            fields.Add(actions);
+            Add(fields);
             source.RegisterValueChangedCallback(_ => UpdateActions());
             slot.RegisterValueChangedCallback(_ => UpdateActions());
         }
@@ -76,8 +78,13 @@ namespace PJDev.DevelopKit.Framework.Editors
             SetChoices(source, sourceNames, sourceIndex, "No items in Inventory");
             SetChoices(slot, slotNames, selectedSlot, "No equipment slots");
             bool ready = equipment != null && equipment.IsInitialized && inventory != null && inventory.IsInitialized;
-            state.text = ready ? string.Empty : "Equipment not initialized";
+            state.text = ready ? string.Empty : equipment != null
+                ? equipment.InitializationError ?? (equipment.IsInitialized
+                    ? "Inventory is no longer initialized."
+                    : "Equipment has not been initialized. Check its Equipment Setup.")
+                : "No Equipment system found.";
             state.style.display = ready ? DisplayStyle.None : DisplayStyle.Flex;
+            fields.style.display = ready ? DisplayStyle.Flex : DisplayStyle.None;
             UpdateActions();
         }
 

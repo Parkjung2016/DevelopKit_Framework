@@ -205,7 +205,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             {
                 int groupSeparator = path.LastIndexOf('/');
                 var key = (group.Value.Parent, group.Value.Scene);
-                string marker = collapsedGroups.Contains(key) ? "\u25B8" : "\u25BE";
+                string marker = collapsedGroups.Contains(key) ? "+" : "-";
                 string name = groupSeparator >= 0 ? path.Substring(groupSeparator + 1) : path;
                 ((Label)row[0]).text = $"{marker}  {name}";
                 ((Label)row[1]).text = groupSeparator >= 0 ? path.Substring(0, groupSeparator) : string.Empty;

@@ -18,12 +18,14 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 
         private EquipmentSystem equipment;
         private ObjectEquipmentVisualHost activeVisualHost;
+        private bool ownsVisualEffects;
 
         public ObjectInventorySystem Inventory => inventory;
         public EquipmentSetupSO Setup => setup;
         public EquipmentSystem Equipment => equipment;
         public IReadOnlyEquipment ReadOnlyEquipment => equipment;
         public bool IsInitialized => equipment != null;
+        public string InitializationError { get; private set; }
 
         public event Action<EquipmentChangeEventArgs> OnEquipmentChanged;
 
@@ -34,6 +36,7 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             IEquipmentEffectApplier effectApplier = null)
         {
             ReleaseRuntime();
+            InitializationError = null;
 
             ObjectInventorySystem resolvedInventory = inventorySystem != null
                 ? inventorySystem
@@ -42,7 +45,7 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 
             if (resolvedSetup == null)
             {
-                CDebug.LogWarning("ObjectEquipmentSystem : EquipmentSetupSO is required.");
+                ReportInitializationError("No Equipment Setup assigned.");
                 return;
             }
 
@@ -51,26 +54,35 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 
             if (resolvedInventory == null || !resolvedInventory.IsInitialized)
             {
-                CDebug.LogWarning("ObjectEquipmentSystem : initialized ObjectInventorySystem is required.");
+                ReportInitializationError(resolvedInventory == null
+                    ? "No Inventory system found. Assign Inventory or Character Root."
+                    : "Inventory is not initialized. Check its Inventory Setup.");
                 return;
             }
 
-            if (!resolvedInventory.Group.TryGetContainer(resolvedSetup.ContainerId, out _))
+            if (string.IsNullOrWhiteSpace(resolvedSetup.ContainerId))
             {
-                CDebug.LogWarning(
-                    $"ObjectEquipmentSystem : equipment container '{resolvedSetup.ContainerId}' was not found.");
+                ReportInitializationError("Equipment Setup has no Container ID.");
                 return;
             }
 
-            if (effectApplier == null)
+            InventoryGroup group = resolvedInventory.Group;
+            if (string.Equals(resolvedInventory.ContainerId, resolvedSetup.ContainerId, StringComparison.Ordinal))
             {
-                activeVisualHost = visualHost != null ? visualHost : FindVisualHost();
-                if (activeVisualHost != null)
-                    effectApplier = EquipmentVisualEffectApplier.ForHost(activeVisualHost);
+                ReportInitializationError("Equipment Container ID matches the primary Inventory. Use a separate ID.");
+                return;
             }
+
+            if (!group.TryGetContainer(resolvedSetup.ContainerId, out _))
+                group.RegisterContainer(resolvedSetup.CreateContainer(group.ItemDatabase));
+
+            activeVisualHost = visualHost != null ? visualHost : FindVisualHost();
+            ownsVisualEffects = effectApplier == null && activeVisualHost != null;
+            if (ownsVisualEffects)
+                effectApplier = EquipmentVisualEffectApplier.ForHost(activeVisualHost);
 
             var service = new EquipmentSystem(
-                resolvedInventory.Group,
+                group,
                 resolvedSetup,
                 effectApplier);
             service.OnEquipmentChanged += HandleEquipmentChanged;
@@ -81,6 +93,12 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
         }
 
         public void Clear() => ReleaseRuntime();
+
+        private void ReportInitializationError(string message)
+        {
+            InitializationError = message;
+            CDebug.LogWarning($"ObjectEquipmentSystem : {message}");
+        }
 
         public InventoryChangeResult TryEquipFromInventory(int inventorySlotIndex, int equipSlotIndex)
         {
@@ -166,8 +184,14 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             return InventoryChangeResult.Fail(changeType, InventoryFailReason.DatabaseNotReady);
         }
 
-        private void HandleEquipmentChanged(EquipmentChangeEventArgs args) =>
+        private void HandleEquipmentChanged(EquipmentChangeEventArgs args)
+        {
+            if (!ownsVisualEffects && args.ChangeType == EquipmentChangeType.Unequip &&
+                args.CurrentStack.IsEmpty && activeVisualHost != null)
+                activeVisualHost.Controller?.Unequip(args.EquipSlotIndex);
+
             OnEquipmentChanged?.Invoke(args);
+        }
 
         private void ReleaseRuntime()
         {
@@ -175,9 +199,10 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                 equipment.OnEquipmentChanged -= HandleEquipmentChanged;
 
             equipment = null;
-            if (activeVisualHost != null)
+            if (ownsVisualEffects && activeVisualHost != null)
                 activeVisualHost.Controller?.ClearAll();
             activeVisualHost = null;
+            ownsVisualEffects = false;
         }
 
         private void OnDestroy() => ReleaseRuntime();

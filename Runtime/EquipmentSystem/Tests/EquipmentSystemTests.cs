@@ -55,8 +55,6 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
             child.transform.SetParent(parent.transform);
             var inventorySetup = ScriptableObject.CreateInstance<InventorySetupSO>();
             var config = ScriptableObject.CreateInstance<InventoryConfigSO>();
-            config.ContainerId = setup.ContainerId;
-            config.Kind = setup.Kind;
             inventorySetup.ContainerConfigs = new[] { config };
             try
             {
@@ -68,6 +66,13 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
 
                 Assert.IsTrue(system.IsInitialized);
                 Assert.AreSame(inventory, system.Inventory);
+                Assert.IsTrue(inventory.Group.TryGetContainer(setup.ContainerId, out InventoryContainer registered));
+                Assert.AreEqual(setup.EffectiveSlotCount, registered.SlotCount);
+
+                system.Initialize(setupAsset: setup);
+
+                Assert.IsTrue(inventory.Group.TryGetContainer(setup.ContainerId, out InventoryContainer reused));
+                Assert.AreSame(registered, reused);
             }
             finally
             {
@@ -151,6 +156,41 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
                     ItemCatalog.Set(previousCatalog);
             }
         }
+        [Test]
+        public void Unequip_ClearsAnAlreadyAttachedVisualEvenWhenReleaseIsDeferred()
+        {
+            var character = new GameObject("Character");
+            var hand = new GameObject("Hand");
+            hand.transform.SetParent(character.transform);
+            var weapon = new GameObject("Weapon");
+            try
+            {
+                var socket = hand.AddComponent<ObjectSocket>();
+                var sockets = character.AddComponent<ObjectSocketSystem>();
+                sockets.RebuildSocketCache();
+                using var controller = new EquipmentVisualController(sockets,
+                    new[] { new EquipmentVisualSlotSocketBinding { EquipSlotIndex = 0, SocketKey = hand.name } });
+                int releaseCount = 0;
+                controller.Initialize(setup, null, new DelegateEquipmentVisualSpawner(
+                    (in EquipmentVisualSpawnRequest _, EquipmentVisualSpawnCompletedHandler complete) => complete(null),
+                    _ => releaseCount++));
+                socket.ChangeItem(SocketItemUtility.FromGameObject(weapon), Vector3.zero, Quaternion.identity);
+
+                controller.Unequip(0);
+                controller.Unequip(0);
+
+                Assert.IsFalse(socket.HasItem);
+                Assert.IsFalse(weapon.activeSelf);
+                Assert.IsNull(weapon.transform.parent);
+                Assert.AreEqual(1, releaseCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(weapon);
+                Object.DestroyImmediate(character);
+            }
+        }
+
         [Test]
         public void Constructor_NullSetup_ThrowsArgumentNullException()
         {
