@@ -199,13 +199,18 @@ namespace PJDev.DevelopKit.Framework.Editors.InventorySystem
 
         private void RestoreSessionState()
         {
-            if (context.Setup == null && context.DatabaseSetup == null && !HasStandaloneContext())
+            if (!HasStandaloneContext())
             {
-                if (InventoryDataEditorSession.TryReloadLastSetup(out InventorySetupSO restoredSetup))
+                InventorySetupSO restoredSetup = context.Setup ?? InventoryDataEditorSession.LoadLastSetup();
+                InventoryDatabaseSetupSO restoredDatabase = context.DatabaseSetup ?? InventoryDataEditorSession.LoadLastDatabaseSetup();
+                restoredSetup ??= EditorAssetAutoFill.Find<InventorySetupSO>(restoredDatabase);
+                restoredDatabase ??= EditorAssetAutoFill.Find<InventoryDatabaseSetupSO>(restoredSetup);
+
+                if (context.Setup == null && restoredSetup != null)
                     context.SetSetup(restoredSetup);
 
-                if (InventoryDataEditorSession.TryReloadLastDatabaseSetup(out InventoryDatabaseSetupSO restoredDatabaseSetup))
-                    context.AssignDatabaseSetup(restoredDatabaseSetup);
+                if (context.DatabaseSetup == null && restoredDatabase != null)
+                    context.AssignDatabaseSetup(restoredDatabase);
             }
 
             SyncToolbarFields();

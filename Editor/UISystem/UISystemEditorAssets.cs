@@ -12,17 +12,18 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
         internal const string LastTabPrefsKey = "PJDev.UISystemSettings.LastTab";
         internal const string LayerSubTabPrefsKey = "PJDev.UISystemSettings.LayerSubTab";
 
-        public static UIViewCatalog LoadOrFindCatalog() => LoadOrFind<UIViewCatalog>(CatalogPrefsKey);
+        public static UIViewCatalog LoadOrFindCatalog() =>
+            LoadRemembered<UIViewCatalog>(CatalogPrefsKey) ?? EditorAssetAutoFill.Find<UIViewCatalog>();
 
-        public static UILayerSettings LoadOrFindLayerSettings() => LoadOrFind<UILayerSettings>(LayerSettingsPrefsKey);
+        public static UILayerSettings LoadOrFindLayerSettings() =>
+            LoadRemembered<UILayerSettings>(LayerSettingsPrefsKey) ?? EditorAssetAutoFill.Find<UILayerSettings>();
 
         public static void RestoreAssignedAssets(ref UIViewCatalog catalog, ref UILayerSettings layerSettings)
         {
-            if (catalog == null)
-                catalog = LoadOrFindCatalog();
-
-            if (layerSettings == null)
-                layerSettings = LoadOrFindLayerSettings();
+            catalog ??= LoadRemembered<UIViewCatalog>(CatalogPrefsKey);
+            layerSettings ??= LoadRemembered<UILayerSettings>(LayerSettingsPrefsKey);
+            catalog ??= EditorAssetAutoFill.Find<UIViewCatalog>(layerSettings);
+            layerSettings ??= EditorAssetAutoFill.Find<UILayerSettings>(catalog);
         }
 
         public static void Remember(UIViewCatalog catalog)
@@ -81,7 +82,7 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
                 EditorGUIUtility.PingObject(target);
         }
 
-        private static T LoadOrFind<T>(string prefsKey) where T : Object
+        private static T LoadRemembered<T>(string prefsKey) where T : Object
         {
             string savedGuid = EditorPrefs.GetString(prefsKey, string.Empty);
             if (!string.IsNullOrEmpty(savedGuid))
@@ -98,10 +99,6 @@ namespace PJDev.DevelopKit.Framework.Editors.UISystem
                         return saved;
                 }
             }
-
-            string[] guids = AssetDatabase.FindAssets($"t:{typeof(T).Name}");
-            if (guids.Length == 1)
-                return AssetDatabase.LoadAssetAtPath<T>(AssetDatabase.GUIDToAssetPath(guids[0]));
 
             return null;
         }

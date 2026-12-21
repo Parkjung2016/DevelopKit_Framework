@@ -105,6 +105,7 @@ namespace PJDev.DevelopKit.Framework.Editors.SaveSystem
             rootVisualElement.RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
 
             pendingSettings ??= SaveBrowserSession.LoadLastSettings();
+            pendingSettings ??= EditorAssetAutoFill.Find<SaveSettingsSO>();
 
             if (pendingSettings != null)
                 ApplySettings(pendingSettings, refresh: false);

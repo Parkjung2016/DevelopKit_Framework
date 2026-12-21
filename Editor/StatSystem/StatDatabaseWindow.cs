@@ -94,7 +94,7 @@ namespace PJDev.DevelopKit.Framework.Editors.StatSystem
             rootVisualElement.schedule.Execute(RefreshScheduledView).Every(500);
 
             if (database == null)
-                SetDatabase(LoadLastDatabase(), rebuild: false);
+                SetDatabase(LoadLastDatabase() ?? EditorAssetAutoFill.Find<StatDatabaseSO>(), rebuild: false);
 
             ShowDataTab();
         }
