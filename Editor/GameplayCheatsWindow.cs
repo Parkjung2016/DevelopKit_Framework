@@ -8,6 +8,7 @@ using PJDev.DevelopKit.Framework.StatSystem.Runtime;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace PJDev.DevelopKit.Framework.Editors
@@ -22,8 +23,12 @@ namespace PJDev.DevelopKit.Framework.Editors
 
         private readonly HashSet<GameObject> targetObjects = new();
         private readonly List<GameObject> targets = new();
-        private readonly List<GameObject> visibleTargets = new();
+        private readonly List<(GameObject Target, (Transform Parent, Scene Scene, string Path)? Group)> targetRows = new();
+        private readonly HashSet<(Transform Parent, Scene Scene)> collapsedGroups = new();
         private readonly Dictionary<GameObject, string> targetPaths = new();
+        private readonly Dictionary<GameObject, (Transform Parent, Scene Scene, string Path)> targetGroups = new();
+        private int visibleTargetCount;
+        private int selectedTargetRow;
         private ListView targetList;
         private ToolbarSearchField targetSearch;
         private Label targetHeading;
@@ -85,14 +90,34 @@ namespace PJDev.DevelopKit.Framework.Editors
             targetPicker.Add(targetSearch);
             targetList = new ListView
             {
-                itemsSource = visibleTargets,
+                itemsSource = targetRows,
                 fixedItemHeight = TargetRowHeight,
                 style = { flexGrow = 1, minHeight = 0 },
                 showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly,
                 makeItem = CreateTargetRow,
                 bindItem = BindTargetRow
             };
-            targetList.selectionChanged += _ => SetTarget(targetList.selectedItem as GameObject);
+            targetList.selectedIndicesChanged += _ =>
+            {
+                int index = targetList.selectedIndex;
+                if (index >= 0 && index < targetRows.Count && targetRows[index].Group is { } group)
+                {
+                    var key = (group.Parent, group.Scene);
+                    if (!collapsedGroups.Add(key))
+                        collapsedGroups.Remove(key);
+                    FilterTargets();
+                    return;
+                }
+
+                if (index < 0 || index >= targetRows.Count || targetRows[index].Target == null)
+                {
+                    RestoreTargetSelection();
+                    return;
+                }
+
+                selectedTargetRow = index;
+                SetTarget(targetRows[index].Target);
+            };
             targetPicker.Add(targetList);
             noMatches = new Label("No matching targets") { style = { opacity = 0.75f } };
             targetPicker.Add(noMatches);
@@ -145,7 +170,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             targetPicker.style.borderBottomWidth = sideBySide ? 0 : 1;
             targetPicker.style.maxHeight = sideBySide ? StyleKeyword.None : new StyleLength(Mathf.Clamp(height * 0.36f, 56f, 156f));
             targetList.style.height = sideBySide ? StyleKeyword.Auto
-                : new StyleLength(Mathf.Min(3, visibleTargets.Count) * TargetRowHeight);
+                : new StyleLength(Mathf.Min(3, targetRows.Count) * TargetRowHeight);
             targetList.style.flexShrink = sideBySide ? 0 : 1;
         }
 
@@ -169,11 +194,27 @@ namespace PJDev.DevelopKit.Framework.Editors
 
         private void BindTargetRow(VisualElement row, int index)
         {
-            GameObject candidate = visibleTargets[index];
-            string path = candidate != null && targetPaths.TryGetValue(candidate, out string fullPath) ? fullPath : string.Empty;
+            var (candidate, group) = targetRows[index];
+            bool isGroup = group != null;
+            string path = isGroup ? group.Value.Path : candidate != null && targetPaths.TryGetValue(candidate, out string fullPath)
+                ? fullPath : string.Empty;
+            row.style.paddingLeft = isGroup ? 5 : 15;
+            ((Label)row[0]).style.unityFontStyleAndWeight = isGroup ? FontStyle.Bold : FontStyle.Normal;
+            ((Label)row[1]).style.display = isGroup ? DisplayStyle.Flex : DisplayStyle.None;
+            if (isGroup)
+            {
+                int groupSeparator = path.LastIndexOf('/');
+                var key = (group.Value.Parent, group.Value.Scene);
+                string marker = collapsedGroups.Contains(key) ? "\u25B8" : "\u25BE";
+                string name = groupSeparator >= 0 ? path.Substring(groupSeparator + 1) : path;
+                ((Label)row[0]).text = $"{marker}  {name}";
+                ((Label)row[1]).text = groupSeparator >= 0 ? path.Substring(0, groupSeparator) : string.Empty;
+                row.tooltip = path;
+                return;
+            }
+
             ((Label)row[0]).text = candidate != null ? candidate.name : string.Empty;
-            int separator = path.LastIndexOf('/');
-            ((Label)row[1]).text = separator >= 0 ? path.Substring(0, separator) : path;
+            ((Label)row[1]).text = string.Empty;
             row.tooltip = path;
         }
 
@@ -223,6 +264,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             targetObjects.Clear();
             targets.Clear();
             targetPaths.Clear();
+            targetGroups.Clear();
             if (EditorApplication.isPlaying)
             {
                 CollectTargets<ObjectInventorySystem>();
@@ -232,7 +274,11 @@ namespace PJDev.DevelopKit.Framework.Editors
                 CollectTargets<ObjectGameplayTagContainer>();
                 targets.AddRange(targetObjects);
                 foreach (GameObject candidate in targets)
-                    targetPaths.Add(candidate, GetHierarchyPath(candidate));
+                {
+                    string path = GetHierarchyPath(candidate);
+                    targetPaths.Add(candidate, path);
+                    targetGroups.Add(candidate, (candidate.transform.parent, candidate.scene, path.Substring(0, path.LastIndexOf('/'))));
+                }
                 targets.Sort(CompareTargets);
             }
 
@@ -244,29 +290,46 @@ namespace PJDev.DevelopKit.Framework.Editors
         private void FilterTargets()
         {
             string query = targetSearch.value?.Trim() ?? string.Empty;
-            visibleTargets.Clear();
+            targetRows.Clear();
+            visibleTargetCount = 0;
+            selectedTargetRow = -1;
+            (Transform Parent, Scene Scene, string Path)? previousGroup = null;
             foreach (GameObject candidate in targets)
             {
-                if (candidate != null && (query.Length == 0 ||
-                    targetPaths[candidate].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0))
-                    visibleTargets.Add(candidate);
+                if (candidate == null || (query.Length != 0 &&
+                    targetPaths[candidate].IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0))
+                    continue;
+
+                var group = targetGroups[candidate];
+                if (!previousGroup.HasValue || !previousGroup.Value.Equals(group))
+                    targetRows.Add((null, group));
+
+                visibleTargetCount++;
+                previousGroup = group;
+                if (collapsedGroups.Contains((group.Parent, group.Scene)))
+                    continue;
+                if (candidate == target)
+                    selectedTargetRow = targetRows.Count;
+                targetRows.Add((candidate, null));
             }
 
-            int index = visibleTargets.IndexOf(target);
-            bool found = visibleTargets.Count > 0;
+            bool found = visibleTargetCount > 0;
             targetList.style.display = found ? DisplayStyle.Flex : DisplayStyle.None;
             noMatches.style.display = found ? DisplayStyle.None : DisplayStyle.Flex;
-            targetList.SetSelectionWithoutNotify(index >= 0 ? new[] { index } : Array.Empty<int>());
+            RestoreTargetSelection();
             targetList.RefreshItems();
             UpdateTargetHeading();
             Rect bounds = layout.contentRect;
             UpdateLayout(bounds.width, bounds.height);
         }
 
+        private void RestoreTargetSelection() =>
+            targetList.SetSelectionWithoutNotify(selectedTargetRow >= 0 ? new[] { selectedTargetRow } : Array.Empty<int>());
+
         private void UpdateTargetHeading()
         {
-            string count = visibleTargets.Count == targets.Count
-                ? targets.Count.ToString() : $"{visibleTargets.Count}/{targets.Count}";
+            string count = visibleTargetCount == targets.Count
+                ? targets.Count.ToString() : $"{visibleTargetCount}/{targets.Count}";
             targetHeading.text = $"Targets ({count})";
             targetName.text = target != null ? target.name : string.Empty;
             targetPath.text = target != null && targetPaths.TryGetValue(target, out string path) ? path : string.Empty;
@@ -284,6 +347,15 @@ namespace PJDev.DevelopKit.Framework.Editors
 
         private int CompareTargets(GameObject left, GameObject right)
         {
+            var leftGroup = targetGroups[left];
+            var rightGroup = targetGroups[right];
+            int groupOrder = string.CompareOrdinal(leftGroup.Path, rightGroup.Path);
+            if (groupOrder == 0)
+                groupOrder = leftGroup.Scene.GetHashCode().CompareTo(rightGroup.Scene.GetHashCode());
+            if (groupOrder == 0 && leftGroup.Parent != rightGroup.Parent)
+                groupOrder = (leftGroup.Parent?.GetHashCode() ?? 0).CompareTo(rightGroup.Parent?.GetHashCode() ?? 0);
+            if (groupOrder != 0)
+                return groupOrder;
             int order = string.Compare(left.name, right.name, StringComparison.OrdinalIgnoreCase);
             return order != 0 ? order : string.CompareOrdinal(targetPaths[left], targetPaths[right]);
         }
@@ -354,6 +426,7 @@ namespace PJDev.DevelopKit.Framework.Editors
 
             if (state == PlayModeStateChange.ExitingPlayMode)
             {
+                collapsedGroups.Clear();
                 pendingTargetRefresh?.Pause();
                 pendingTargetRefresh = null;
                 BindTargets(allowCommands: false);
@@ -381,6 +454,8 @@ namespace PJDev.DevelopKit.Framework.Editors
 
             if (equipmentInventory != null)
                 equipmentInventory.OnInventoryChanged += OnInventoryChanged;
+            if (inventory != null && !ReferenceEquals(inventory, equipmentInventory))
+                inventory.OnInventoryChanged += OnInventoryChanged;
             if (equipment != null)
                 equipment.OnEquipmentChanged += OnEquipmentChanged;
 
@@ -466,6 +541,8 @@ namespace PJDev.DevelopKit.Framework.Editors
         {
             if (!ReferenceEquals(equipmentInventory, null))
                 equipmentInventory.OnInventoryChanged -= OnInventoryChanged;
+            if (!ReferenceEquals(inventory, null) && !ReferenceEquals(inventory, equipmentInventory))
+                inventory.OnInventoryChanged -= OnInventoryChanged;
             if (!ReferenceEquals(equipment, null))
                 equipment.OnEquipmentChanged -= OnEquipmentChanged;
             inventory = null;
@@ -489,8 +566,13 @@ namespace PJDev.DevelopKit.Framework.Editors
             controls.schedule.Execute(() =>
             {
                 refreshQueued = false;
-                if (EditorApplication.isPlaying && controls.enabledSelf && equipment != null)
+                if (!EditorApplication.isPlaying || !controls.enabledSelf)
+                    return;
+
+                if (equipment != null)
                     equipmentPanel.RefreshSlots();
+                if (inventory != null)
+                    inventoryPanel.RefreshOwnedItems();
             });
         }
 

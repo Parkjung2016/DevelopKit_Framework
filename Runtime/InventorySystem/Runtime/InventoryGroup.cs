@@ -200,6 +200,14 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
             return NormalizeRemoveResult(combined, count, remainder, totalBefore);
         }
 
+        public InventoryChangeResult TryRemoveItemFromContainer(string containerId, int itemId, int count)
+        {
+            if (!TryGetContainer(containerId, out InventoryContainer container))
+                return InventoryChangeResult.Fail(InventoryChangeType.Remove, InventoryFailReason.ContainerNotFound, itemId, count);
+
+            return container.TryRemoveItem(itemId, count);
+        }
+
         public bool HasItem(int itemId, int count = 1) => GetItemCount(itemId) >= count;
 
         public int GetItemCount(int itemId)

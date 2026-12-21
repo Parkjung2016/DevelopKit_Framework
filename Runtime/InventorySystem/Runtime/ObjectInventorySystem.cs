@@ -155,6 +155,15 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
                 : Complete(currentGroup.TryRemoveItem(itemId, count));
         }
 
+        /// <summary>지정한 컨테이너에서만 아이템을 제거합니다.</summary>
+        public InventoryChangeResult TryRemoveItemFromContainer(string containerId, int itemId, int count)
+        {
+            InventoryGroup currentGroup = group;
+            return currentGroup == null
+                ? CreateNotReadyResult(InventoryChangeType.Remove, itemId, count)
+                : Complete(currentGroup.TryRemoveItemFromContainer(containerId, itemId, count));
+        }
+
         public InventoryChangeResult TryRemoveItemFromSlot(int slotIndex, int count)
         {
             InventoryContainer container = Primary;
