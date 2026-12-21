@@ -30,6 +30,7 @@ namespace PJDev.DevelopKit.Framework.Editors
             ("Notification Dot Monitor", "Runtime", "PJDev/Notification Dots/Runtime Monitor"),
             ("Pool Monitor", "Runtime", "PJDev/Pool System/Monitor"),
             ("Time Scale Layers", "Runtime", "PJDev/Time Scale/Layer Viewer"),
+            ("Gameplay Cheats", "Runtime", "PJDev/Debug/Gameplay Cheats"),
             ("CDebug Tag Filter", "Utilities", "PJDev/CDebug Tag Filter"),
             ("Generate Inventory Enums", "Utilities", "PJDev/Inventory/Generate Enums"),
             ("Generate Tag Scripts", "Utilities", "PJDev/Gameplay Tags/Generate Tag Scripts"),

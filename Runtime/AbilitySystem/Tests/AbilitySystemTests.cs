@@ -90,6 +90,17 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime.Tests
         }
 
         [Test]
+        public void CopyAbilitiesTo_ClearsPreviousResults()
+        {
+            var system = sourceObject.AddComponent<ObjectAbilitySystem>();
+            var destination = new List<AbilitySO> { null };
+
+            system.CopyAbilitiesTo(destination);
+
+            Assert.IsEmpty(destination);
+        }
+
+        [Test]
         public void EndAllAbilities_WhenCallbackEndsAnotherAbility_EndsEachOnce()
         {
             var system = sourceObject.AddComponent<ObjectAbilitySystem>();

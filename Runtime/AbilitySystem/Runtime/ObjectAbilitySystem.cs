@@ -263,6 +263,16 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         public bool HasAbility(GameplayTag abilityTag) =>
             abilities.ContainsKey(abilityTag);
 
+        /// <summary>등록된 런타임 Ability를 목록에 복사합니다. 기존 목록 내용은 지웁니다.</summary>
+        public void CopyAbilitiesTo(List<AbilitySO> destination)
+        {
+            if (destination == null)
+                throw new ArgumentNullException(nameof(destination));
+
+            destination.Clear();
+            destination.AddRange(abilities.Values);
+        }
+
         public bool TryGetAbility(GameplayTag abilityTag, out AbilitySO ability) =>
             abilities.TryGetValue(abilityTag, out ability);
 
