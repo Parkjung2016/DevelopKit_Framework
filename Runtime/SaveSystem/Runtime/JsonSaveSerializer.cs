@@ -26,7 +26,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
 
         public T Deserialize<T>(byte[] data)
         {
-            if (data == null || data.Length == 0)
+            if (!SaveDataValidation.HasData(data))
                 throw new ArgumentException("Save data is empty.", nameof(data));
 
             T value = JsonUtility.FromJson<T>(Encoding.UTF8.GetString(data));

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using System;
 
 namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
 {
@@ -24,7 +24,7 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
 
         public void AdvancePlayback(float deltaTime)
         {
-            playbackElapsedTime += Mathf.Max(0f, deltaTime);
+            playbackElapsedTime += Math.Max(0f, deltaTime);
         }
 
         public float GetPlaybackWeight(AnimMontageSO montage, float montageTime, float duration)
@@ -32,22 +32,7 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
             if (montage == null)
                 return 0f;
 
-            float weight = 1f;
-            if (montage.BlendIn > 0f)
-            {
-                weight = Mathf.Min(
-                    weight,
-                    MontageBlendUtility.Evaluate(playbackElapsedTime / montage.BlendIn));
-            }
-
-            if (montage.BlendOut > 0f && duration > 0f)
-            {
-                weight = Mathf.Min(
-                    weight,
-                    MontageBlendUtility.Evaluate((duration - montageTime) / montage.BlendOut));
-            }
-
-            return Mathf.Clamp01(weight);
+            return MontageBlendUtility.PlaybackWeight(playbackElapsedTime, montageTime, duration, montage.BlendIn, montage.BlendOut);
         }
 
         public void BeginFadeOut(AnimMontageSO montage, float montageTime, float startWeight)
@@ -57,7 +42,7 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
             FadeOutMontageTime = montageTime;
             fadeOutElapsedTime = 0f;
             fadeOutDuration = montage != null ? montage.BlendOut : 0f;
-            fadeOutStartWeight = Mathf.Clamp01(startWeight);
+            fadeOutStartWeight = MontageTimeMath.Clamp01(startWeight);
         }
 
         public float AdvanceFadeOut(float deltaTime, out bool completed)
@@ -68,15 +53,8 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
                 return 0f;
             }
 
-            fadeOutElapsedTime += Mathf.Max(0f, deltaTime);
-            float progress = fadeOutDuration > 0f
-                ? Mathf.Clamp01(fadeOutElapsedTime / fadeOutDuration)
-                : 1f;
-            completed = progress >= 1f;
-            return Mathf.Lerp(
-                fadeOutStartWeight,
-                0f,
-                MontageBlendUtility.Evaluate(progress));
+            fadeOutElapsedTime += Math.Max(0f, deltaTime);
+            return MontageBlendUtility.FadeOutWeight(fadeOutStartWeight, fadeOutElapsedTime, fadeOutDuration, out completed);
         }
 
         public void ClearFadeOut()

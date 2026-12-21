@@ -86,7 +86,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Burst
                         continue;
 
                     int before = remainder;
-                    remainder = TryAddToSlot(ref slot, itemId, remainder, effectiveMaxStackSize);
+                    remainder = SlotStackMath.Add(ref slot, itemId, remainder, effectiveMaxStackSize);
                     if (before == remainder)
                         continue;
 
@@ -103,7 +103,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Burst
                     continue;
 
                 int before = remainder;
-                remainder = TryAddToSlot(ref slot, itemId, remainder, effectiveMaxStackSize);
+                remainder = SlotStackMath.Add(ref slot, itemId, remainder, effectiveMaxStackSize);
                 if (before == remainder)
                     continue;
 
@@ -150,7 +150,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Burst
                 return false;
 
             int before = remainder;
-            remainder = TryAddToSlot(ref slot, itemId, remainder, effectiveMaxStackSize);
+            remainder = SlotStackMath.Add(ref slot, itemId, remainder, effectiveMaxStackSize);
             if (before == remainder)
                 return false;
 
@@ -200,7 +200,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Burst
                 if (slot.IsEmpty || slot.ItemId != itemId)
                     continue;
 
-                int removed = TryRemoveFromSlot(ref slot, count - removedCount);
+                int removed = SlotStackMath.Remove(ref slot, count - removedCount);
                 if (removed <= 0)
                     continue;
 
@@ -238,7 +238,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Burst
             if (slot.IsEmpty)
                 return false;
 
-            removedCount = TryRemoveFromSlot(ref slot, count);
+            removedCount = SlotStackMath.Remove(ref slot, count);
             if (removedCount <= 0)
                 return false;
 
@@ -286,7 +286,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Burst
                 toSlot.ItemId = fromSlot.ItemId;
                 toSlot.Count = moveCount;
                 toSlot.InstanceId = fromSlot.InstanceId;
-                TryRemoveFromSlot(ref fromSlot, moveCount);
+                SlotStackMath.Remove(ref fromSlot, moveCount);
 
                 RecordSlotChange(ref slots, toSlotIndex, ref changedSlots, ref slotStatesBefore);
                 RecordSlotChange(ref slots, fromSlotIndex, ref changedSlots, ref slotStatesBefore);
@@ -301,9 +301,9 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Burst
             {
                 int fromCount = fromSlot.Count;
                 int before = fromCount;
-                remainder = TryAddToSlot(ref toSlot, fromSlot.ItemId, fromCount, effectiveMaxStackSize);
+                remainder = SlotStackMath.Add(ref toSlot, fromSlot.ItemId, fromCount, effectiveMaxStackSize);
                 processedCount = before - remainder;
-                TryRemoveFromSlot(ref fromSlot, processedCount);
+                SlotStackMath.Remove(ref fromSlot, processedCount);
                 RecordSlotChange(ref slots, toSlotIndex, ref changedSlots, ref slotStatesBefore);
                 RecordSlotChange(ref slots, fromSlotIndex, ref changedSlots, ref slotStatesBefore);
                 slots[toSlotIndex] = toSlot;
@@ -416,7 +416,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Burst
                     if (slot.IsEmpty || slot.ItemId != itemId || slot.InstanceId != 0)
                         continue;
 
-                    remainder = SimulateAddToSlot(ref slot, itemId, remainder, effectiveMaxStackSize);
+                    remainder = SlotStackMath.Add(ref slot, itemId, remainder, effectiveMaxStackSize);
                 }
             }
             else
@@ -437,7 +437,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Burst
                     continue;
 
                 SlotData slot = default;
-                remainder = SimulateAddToSlot(ref slot, itemId, remainder, effectiveMaxStackSize);
+                remainder = SlotStackMath.Add(ref slot, itemId, remainder, effectiveMaxStackSize);
             }
 
             return count - remainder;
@@ -555,74 +555,5 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Burst
             changedSlots.Add(slotIndex);
         }
 
-        [BurstCompile]
-        private static int SimulateAddToSlot(ref SlotData slot, int itemId, int amount, int maxStackSize)
-        {
-            if (itemId <= 0 || amount <= 0 || maxStackSize <= 0)
-                return amount;
-
-            if (slot.IsEmpty)
-            {
-                int added = amount < maxStackSize ? amount : maxStackSize;
-                slot.ItemId = itemId;
-                slot.Count = added;
-                return amount - added;
-            }
-
-            if (slot.ItemId != itemId || slot.InstanceId != 0)
-                return amount;
-
-            int remainingSpace = maxStackSize - slot.Count;
-            if (remainingSpace <= 0)
-                return amount;
-
-            int addable = amount < remainingSpace ? amount : remainingSpace;
-            slot.Count += addable;
-            return amount - addable;
-        }
-
-        [BurstCompile]
-        private static int TryAddToSlot(ref SlotData slot, int itemId, int amount, int maxStackSize)
-        {
-            if (itemId <= 0 || amount <= 0 || maxStackSize <= 0)
-                return amount;
-
-            if (slot.IsEmpty)
-            {
-                int added = amount < maxStackSize ? amount : maxStackSize;
-                slot.ItemId = itemId;
-                slot.Count = added;
-                return amount - added;
-            }
-
-            if (slot.ItemId != itemId)
-                return amount;
-
-            if (slot.InstanceId != 0)
-                return amount;
-
-            int remainingSpace = maxStackSize - slot.Count;
-            if (remainingSpace <= 0)
-                return amount;
-
-            int addable = amount < remainingSpace ? amount : remainingSpace;
-            slot.Count += addable;
-            return amount - addable;
-        }
-
-        [BurstCompile]
-        private static int TryRemoveFromSlot(ref SlotData slot, int amount)
-        {
-            if (slot.IsEmpty || amount <= 0)
-                return 0;
-
-            int removed = amount < slot.Count ? amount : slot.Count;
-            slot.Count -= removed;
-
-            if (slot.Count <= 0)
-                slot = SlotData.Empty;
-
-            return removed;
-        }
     }
 }

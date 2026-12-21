@@ -304,7 +304,7 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
             if (blendEndTime <= transition.StartTime + 0.0001f)
                 return montageTime >= transition.StartTime ? 1f : 0f;
 
-            float normalizedTime = Mathf.InverseLerp(transition.StartTime, blendEndTime, montageTime);
+            float normalizedTime = MontageTimeMath.InverseLerp(transition.StartTime, blendEndTime, montageTime);
             return MontageBlendUtility.Evaluate(normalizedTime);
         }
         public static bool HasActiveEmptyState(
@@ -423,7 +423,7 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
             else if (segment.BlendOut > 0f && next == null && end - montageTime < segment.BlendOut)
                 weight *= (end - montageTime) / segment.BlendOut;
 
-            return Mathf.Clamp01(weight);
+            return MontageTimeMath.Clamp01(weight);
         }
 
         private static float ComputePlayableClipTime(

@@ -326,6 +326,32 @@ namespace PJDev.DevelopKit.Framework.SaveSystemTests
     public sealed class LocalFileSaveStorageTests
     {
         [Test]
+        public void ExplicitDirectory_UsesNormalizedSlotNamesAndRejectsEmptyWrites()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "PJDev-SaveSystem-Tests", Guid.NewGuid().ToString("N"));
+            try
+            {
+                ISaveStorage local = new LocalFileSaveStorage(root);
+                ISaveStorage memory = new InMemorySaveStorage();
+                foreach (ISaveStorage storage in new[] { local, memory })
+                {
+                    Assert.IsFalse(storage.Write("slot", Array.Empty<byte>()));
+                    Assert.IsFalse(storage.Exists("slot"));
+                    Assert.IsTrue(storage.Write("  slot  ", new byte[] { 7 }));
+                    Assert.IsFalse(storage.Write("slot", null));
+                    CollectionAssert.AreEqual(new byte[] { 7 }, storage.Read("slot").Data);
+                    Assert.IsTrue(storage.Delete(" slot "));
+                    Assert.IsFalse(storage.Exists("slot"));
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                    Directory.Delete(root, recursive: true);
+            }
+        }
+
+        [Test]
         public async Task WriteAsync_ReplacesExistingFileAndReadsLatestData()
         {
             string root = Path.Combine(

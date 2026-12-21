@@ -1,5 +1,3 @@
-﻿using UnityEngine;
-
 namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
 {
     /// <summary>
@@ -11,8 +9,8 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
         public float Percent { get; }
 
         public bool IsEmpty =>
-            Mathf.Approximately(Flat, 0f) &&
-            Mathf.Approximately(Percent, 0f);
+            StatMath.NearlyEqual(Flat, 0f) &&
+            StatMath.NearlyEqual(Percent, 0f);
 
         public StatModifier(float flat = 0f, float percent = 0f)
         {

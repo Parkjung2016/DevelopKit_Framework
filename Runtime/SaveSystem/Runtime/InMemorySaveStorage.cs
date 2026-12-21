@@ -34,8 +34,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
 
         public bool Write(string slotId, byte[] data)
         {
-            if (data == null
-                || data.Length == 0
+            if (!SaveDataValidation.HasData(data)
                 || !SaveSlotId.TryNormalize(slotId, out string normalizedSlotId))
             {
                 return false;

@@ -7,7 +7,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
     /// 경로 형태의 알림 키를 계층으로 관리하고 자식 개수를 부모에 자동으로 합산합니다.
     /// 게임의 메인 스레드에서 사용하도록 설계되었습니다.
     /// </summary>
-    internal sealed class NotificationDotSystem
+    internal sealed partial class NotificationDotSystem
     {
         private sealed class Node
         {
@@ -19,17 +19,8 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
 
             public readonly string Key;
             public readonly Node Parent;
-            public int ManualCount;
-
-            public long DependencyCount;
-            public int? CountOverride;
-            public long TotalCount;
-            public long AcknowledgedCount;
+            public Counts Counts;
             public Action<NotificationDotChange> Changed;
-
-            public long RawDirectCount => ManualCount + DependencyCount;
-            public long UnreadDirectCount => Math.Max(0, RawDirectCount - AcknowledgedCount);
-            public long DirectCount => CountOverride ?? UnreadDirectCount;
         }
 
         private sealed class DependencyLink
@@ -130,7 +121,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
         internal int GetCount(string key)
         {
             key = NormalizeKey(key);
-            return nodes.TryGetValue(key, out Node node) ? ToPublicCount(node.TotalCount) : 0;
+            return nodes.TryGetValue(key, out Node node) ? ToPublicCount(node.Counts.TotalCount) : 0;
         }
 
         internal int GetCount<TEnum>(TEnum key) where TEnum : struct, Enum =>
@@ -154,7 +145,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
         internal int GetDirectCount(string key)
         {
             key = NormalizeKey(key);
-            return nodes.TryGetValue(key, out Node node) ? ToPublicCount(node.DirectCount) : 0;
+            return nodes.TryGetValue(key, out Node node) ? ToPublicCount(node.Counts.DirectCount) : 0;
         }
 
         internal int GetDirectCount<TEnum>(TEnum key) where TEnum : struct, Enum =>
@@ -164,7 +155,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
         internal bool HasCountOverride(string key)
         {
             key = NormalizeKey(key);
-            return nodes.TryGetValue(key, out Node node) && node.CountOverride.HasValue;
+            return nodes.TryGetValue(key, out Node node) && node.Counts.HasOverride;
         }
 
         /// <summary>원래 값은 유지하면서 현재 표시값만 바꿉니다.</summary>
@@ -172,23 +163,17 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
         {
             key = NormalizeKey(key);
             Node node = GetOrCreateNode(key);
-            count = Math.Max(0, count);
-
-            long previousDirect = node.DirectCount;
-            node.CountOverride = count;
-            ApplyDelta(node, node.DirectCount - previousDirect);
+            ApplyDelta(node, node.Counts.SetOverride(count));
         }
 
         /// <summary>표시값 override를 해제하고 원래 런타임 값으로 돌아갑니다.</summary>
         internal void ClearCountOverride(string key)
         {
             key = NormalizeKey(key);
-            if (!nodes.TryGetValue(key, out Node node) || !node.CountOverride.HasValue)
+            if (!nodes.TryGetValue(key, out Node node) || !node.Counts.HasOverride)
                 return;
 
-            long previousDirect = node.DirectCount;
-            node.CountOverride = null;
-            ApplyDelta(node, node.DirectCount - previousDirect);
+            ApplyDelta(node, node.Counts.SetOverride(null));
         }
 
         internal bool IsActive(string key) => GetCount(key) > 0;
@@ -200,7 +185,8 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
         internal void SetCount(string key, int count)
         {
             key = NormalizeKey(key);
-            SetManualCount(GetOrCreateNode(key), count);
+            Node node = GetOrCreateNode(key);
+            ApplyDelta(node, node.Counts.SetManual(count));
         }
 
         internal void SetCount<TEnum>(TEnum key, int count) where TEnum : struct, Enum =>
@@ -218,9 +204,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
 
             key = NormalizeKey(key);
             Node node = GetOrCreateNode(key);
-            long next = (long)node.ManualCount + amount;
-            int count = next <= 0 ? 0 : next >= int.MaxValue ? int.MaxValue : (int)next;
-            SetManualCount(node, count);
+            ApplyDelta(node, node.Counts.AddManual(amount));
         }
 
         internal void Add<TEnum>(TEnum key, int amount = 1) where TEnum : struct, Enum =>
@@ -248,15 +232,12 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
             if (!definitions.TryGetValue(key, out DefinitionRecord record)
                 || !record.Definition.ClearsOnVisit
                 || !nodes.TryGetValue(key, out Node node)
-                || node.DirectCount <= 0)
+                || node.Counts.DirectCount <= 0)
             {
                 return false;
             }
 
-            long previousDirect = node.DirectCount;
-            node.CountOverride = null;
-            node.AcknowledgedCount = node.RawDirectCount;
-            ApplyDelta(node, node.DirectCount - previousDirect);
+            ApplyDelta(node, node.Counts.Visit());
             return true;
         }
 
@@ -340,7 +321,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
 
             if (notifyImmediately)
             {
-                int count = ToPublicCount(node.TotalCount);
+                int count = ToPublicCount(node.Counts.TotalCount);
                 callback(new NotificationDotChange(key, count, count));
             }
 
@@ -398,14 +379,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
             using (BeginBatch())
             {
                 foreach (Node node in nodes.Values)
-                {
-                    long previousDirect = node.DirectCount;
-                    node.ManualCount = 0;
-
-                    node.CountOverride = null;
-                    node.AcknowledgedCount = 0;
-                    ApplyDelta(node, node.DirectCount - previousDirect);
-                }
+                    ApplyDelta(node, node.Counts.ResetManual());
             }
         }
 
@@ -417,13 +391,13 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
             results.Clear();
             foreach (Node node in nodes.Values)
             {
-                int count = ToPublicCount(node.TotalCount);
+                int count = ToPublicCount(node.Counts.TotalCount);
                 if (!includeInactive && count == 0)
                     continue;
 
                 results.Add(new NotificationDotSnapshot(
                     node.Key,
-                    ToPublicCount(node.DirectCount),
+                    ToPublicCount(node.Counts.DirectCount),
                     count));
             }
 
@@ -515,7 +489,7 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
                         Source = source,
                         Target = target,
                         Mode = dependency.Mode,
-                        Contribution = GetDependencyContribution(source.TotalCount, dependency.Mode)
+                        Contribution = GetDependencyContribution(source.Counts.TotalCount, dependency.Mode)
                     };
 
                     if (!linksBySource.TryGetValue(source, out List<DependencyLink> links))
@@ -582,123 +556,6 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
             return node;
         }
 
-        private void ChangeDependencyCount(Node node, long previous, long count)
-        {
-            if (previous == count)
-                return;
-
-            long previousDirect = node.DirectCount;
-            node.DependencyCount += count - previous;
-            ClampAcknowledgedCount(node);
-
-            ApplyDelta(node, node.DirectCount - previousDirect);
-        }
-
-        private void SetManualCount(Node node, int count)
-        {
-            count = Math.Max(0, count);
-            bool startsNewOccurrence =
-                node.ManualCount == count && count > 0 && node.AcknowledgedCount > 0;
-            if (node.ManualCount == count && !startsNewOccurrence)
-                return;
-
-            long previousDirect = node.DirectCount;
-            node.ManualCount = count;
-            if (startsNewOccurrence)
-                node.AcknowledgedCount = 0;
-            else
-                ClampAcknowledgedCount(node);
-
-            ApplyDelta(node, node.DirectCount - previousDirect);
-        }
-
-        private static void ClampAcknowledgedCount(Node node)
-        {
-            if (node.AcknowledgedCount > node.RawDirectCount)
-                node.AcknowledgedCount = Math.Max(0, node.RawDirectCount);
-        }
-
-        private void ApplyDelta(Node node, long delta)
-        {
-            if (delta == 0)
-                return;
-
-            for (Node current = node; current != null && current != root; current = current.Parent)
-            {
-                int previous = ToPublicCount(current.TotalCount);
-                if (batchDepth > 0)
-                {
-                    batchPreviousCounts ??= new Dictionary<Node, int>();
-                    if (!batchPreviousCounts.ContainsKey(current))
-                        batchPreviousCounts.Add(current, previous);
-                }
-
-                current.TotalCount += delta;
-                if (current.TotalCount < 0)
-                    current.TotalCount = 0;
-
-                int count = ToPublicCount(current.TotalCount);
-                UpdateDependencyLinks(current, count);
-            }
-
-            if (batchDepth > 0)
-                return;
-
-            for (Node current = node; current != null && current != root; current = current.Parent)
-            {
-                int count = ToPublicCount(current.TotalCount);
-                int previous = ToPublicCount(current.TotalCount - delta);
-                Publish(current, previous, count);
-            }
-        }
-
-        private void UpdateDependencyLinks(Node source, int count)
-        {
-            if (!linksBySource.TryGetValue(source, out List<DependencyLink> links))
-                return;
-
-            for (int i = 0; i < links.Count; i++)
-            {
-                DependencyLink link = links[i];
-                long previous = link.Contribution;
-                long next = GetDependencyContribution(count, link.Mode);
-                link.Contribution = next;
-                ChangeDependencyCount(link.Target, previous, next);
-            }
-        }
-
-        private void EndBatch()
-        {
-            if (batchDepth <= 0)
-                return;
-
-            batchDepth--;
-            if (batchDepth > 0 || batchPreviousCounts == null)
-                return;
-
-            foreach (KeyValuePair<Node, int> pair in batchPreviousCounts)
-                Publish(pair.Key, pair.Value, ToPublicCount(pair.Key.TotalCount));
-
-            batchPreviousCounts.Clear();
-        }
-
-        private void Publish(Node node, int previous, int count)
-        {
-            if (previous == count)
-                return;
-
-            var change = new NotificationDotChange(node.Key, previous, count);
-            node.Changed?.Invoke(change);
-            Changed?.Invoke(change);
-        }
-
-        private static long GetDependencyContribution(
-            long count,
-            NotificationDotDependencyMode mode) =>
-            mode == NotificationDotDependencyMode.Count
-                ? Math.Max(0, count)
-                : count > 0 ? 1 : 0;
-
         internal static string NormalizeKey(string key)
         {
             if (string.IsNullOrWhiteSpace(key))
@@ -714,7 +571,5 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Runtime
             return normalized;
         }
 
-        private static int ToPublicCount(long count) =>
-            count <= 0 ? 0 : count >= int.MaxValue ? int.MaxValue : (int)count;
     }
 }

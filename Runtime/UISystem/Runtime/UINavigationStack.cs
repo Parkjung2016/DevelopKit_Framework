@@ -1,18 +1,15 @@
 using System.Collections.Generic;
-#if UNITASK_INSTALLED
-using Cysharp.Threading.Tasks;
-#endif
 
 namespace PJDev.DevelopKit.Framework.UISystem.Runtime
 {
     /// <summary>Screen 레이어 화면 전환 스택입니다.</summary>
     internal sealed partial class UINavigationStack
     {
-        private readonly List<UIScreenBase> screens = new();
+        private readonly UIScreenOrder<UIScreenBase> screens = new(new List<UIScreenBase>());
 
         public int Count => screens.Count;
 
-        public UIScreenBase Peek => screens.Count > 0 ? screens[^1] : null;
+        public UIScreenBase Peek => screens.Top;
 
         public void Push(UIScreenBase screen, object context = null)
         {
@@ -23,13 +20,7 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
             if (current != null && current != screen)
                 UIViewLifecycle.Hide(current);
 
-            if (!screens.Contains(screen))
-                screens.Add(screen);
-            else
-            {
-                screens.Remove(screen);
-                screens.Add(screen);
-            }
+            screens.MoveToTop(screen);
 
             UIViewLifecycle.Show(screen, context);
         }
@@ -39,7 +30,7 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
             if (screens.Count == 0)
                 return false;
 
-            UIScreenBase top = screens[^1];
+            UIScreenBase top = screens.Top;
             UIViewLifecycle.Hide(top);
             PopSilently();
             return true;
@@ -50,7 +41,7 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
             if (screens.Count == 0)
                 return;
 
-            screens.RemoveAt(screens.Count - 1);
+            screens.RemoveTop();
             if (Peek != null)
                 UIViewLifecycle.Show(Peek);
         }
@@ -84,14 +75,10 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
             for (int i = screens.Count - 1; i >= 0; i--)
                 UIViewLifecycle.Hide(screens[i], immediate);
 
-            buffer.AddRange(screens);
+            screens.CopyTo(buffer);
             screens.Clear();
         }
 
-        internal void CopyTo(List<UIScreenBase> buffer)
-        {
-            buffer.Clear();
-            buffer.AddRange(screens);
-        }
+        internal void CopyTo(List<UIScreenBase> buffer) => screens.CopyTo(buffer);
     }
 }

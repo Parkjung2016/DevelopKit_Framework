@@ -110,8 +110,9 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
             if (Clip == null)
                 return 0f;
 
-            float local = ClipStartTime + (montageTime - StartTime) * PlayRate;
-            return IsLoopingClip ? local : Mathf.Clamp(local, ClipStartTime, ClipEndTime);
+            float start = ClipStartTime;
+            float local = MontageTimeMath.ToClipTime(montageTime, StartTime, PlayRate, start);
+            return IsLoopingClip ? local : MontageTimeMath.Clamp(local, start, ClipEndTime);
         }
 
         public float NormalizeClipTime(float clipTime)
@@ -120,12 +121,9 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
                 return 0f;
 
             if (!IsLoopingClip)
-                return Mathf.Clamp(clipTime, ClipStartTime, ClipEndTime);
+                return MontageTimeMath.Clamp(clipTime, ClipStartTime, ClipEndTime);
 
-            float loopStart = ClipStartTime;
-            float loopEnd = Mathf.Max(loopStart + 0.0001f, LoopEndTime);
-            float loopLength = Mathf.Max(0.0001f, loopEnd - loopStart);
-            return loopStart + Mathf.Repeat(clipTime - loopStart, loopLength);
+            return MontageTimeMath.WrapClipTime(clipTime, ClipStartTime, LoopEndTime);
         }
     }
 }

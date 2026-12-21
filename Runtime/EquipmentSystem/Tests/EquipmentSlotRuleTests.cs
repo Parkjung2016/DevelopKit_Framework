@@ -74,6 +74,33 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
             UnityEngine.Object.DestroyImmediate(setup);
         }
         [Test]
+        public void SetupSlotLookup_MatchesSnapshotAndRejectsOutOfRangeIndices()
+        {
+            var setup = UnityEngine.ScriptableObject.CreateInstance<EquipmentSetupSO>();
+            try
+            {
+                setup.SlotCount = 8;
+                setup.SlotCategories = System.Array.Empty<string>();
+                string[] snapshot = setup.CreateSlotCategorySnapshot();
+                Assert.AreEqual(EquipmentSlotCategories.Weapon, snapshot[0]);
+                Assert.AreEqual(EquipmentSlotCategories.Any, snapshot[7]);
+
+                for (int i = 0; i < snapshot.Length; i++)
+                {
+                    Assert.IsTrue(setup.TryGetSlotCategory(i, out string category));
+                    Assert.AreEqual(snapshot[i], category);
+                }
+
+                Assert.IsFalse(setup.TryGetSlotCategory(-1, out _));
+                Assert.IsFalse(setup.TryGetSlotCategory(snapshot.Length, out _));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(setup);
+            }
+        }
+
+        [Test]
         public void CanAccept_GeneralItem_ReturnsFalse()
         {
             EquipmentTestItemDatabase.Shared.TryGetDefinition(EquipmentTestValues.GeneralItemId, out ItemDefinition general);

@@ -215,6 +215,24 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
             Assert.AreEqual(1, effectApplier.EquipCount);
         }
         [Test]
+        public void MoveBetweenEquipmentAndInventory_PublishesEffectsBeforeChangeEvent()
+        {
+            main.TryAddItemToSlot(0, EquipmentTestValues.WeaponItemId, 1);
+            var changes = new System.Collections.Generic.List<EquipmentChangeType>();
+            equipmentSystem.OnEquipmentChanged += args =>
+            {
+                Assert.AreEqual(1, effectApplier.EquipCount);
+                Assert.AreEqual(changes.Count, effectApplier.UnequipCount);
+                changes.Add(args.ChangeType);
+            };
+
+            Assert.IsTrue(equipmentSystem.TryEquipFromContainer("main", 0, 0).Success);
+            Assert.IsTrue(equipmentSystem.TryUnequipToFirstAvailable(0, "main").Success);
+
+            CollectionAssert.AreEqual(new[] { EquipmentChangeType.Equip, EquipmentChangeType.Unequip }, changes);
+        }
+
+        [Test]
         public void TryEquipFromContainer_PlacesItemInMatchingSlot()
         {
             main.TryAddItemToSlot(0, EquipmentTestValues.WeaponItemId, 1);

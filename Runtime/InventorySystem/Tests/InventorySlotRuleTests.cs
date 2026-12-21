@@ -35,6 +35,28 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Tests
         }
 
         [Test]
+        public void CanAddItem_WithSlotRule_MatchesActualStackCapacityWithoutMutatingSlots()
+        {
+            int itemId = InventoryTestItemDatabase.GeneralItemId;
+            var rule = new ItemTypeSlotRule((ItemType)InventoryTestValues.GeneralType);
+            using var container = new InventoryContainer(2, InventoryTestItemDatabase.Shared,
+                new InventoryContainerDescriptor("limited", ContainerKind.Main, rule));
+            Assert.IsTrue(container.TryAddItemToSlot(0, itemId, 4).Success);
+
+            Assert.IsFalse(container.CanAddItem(itemId, 8, out _, out int addable));
+            Assert.AreEqual(6, addable);
+            Assert.AreEqual(4, container.GetSlot(0).Stack.Count);
+            Assert.IsTrue(container.GetSlot(1).IsEmpty);
+
+            InventoryChangeResult result = container.TryAddItem(itemId, 8);
+
+            Assert.AreEqual(addable, result.ProcessedCount);
+            Assert.AreEqual(2, result.Remainder);
+            Assert.AreEqual(5, container.GetSlot(0).Stack.Count);
+            Assert.AreEqual(5, container.GetSlot(1).Stack.Count);
+        }
+
+        [Test]
         public void TryAddItemToSlot_OnEquipmentContainer_DeniesGeneralItem()
         {
             using InventoryContainer container = InventoryTestFixtures.CreateEquipmentContainer();

@@ -24,6 +24,39 @@ namespace PJDev.DevelopKit.Framework.UISystem.Tests
         }
 
         [Test]
+        public void ScreenOrder_ReopeningAnEntryMovesItWithoutDuplicating()
+        {
+            var order = new UIScreenOrder<object>(new System.Collections.Generic.List<object>());
+            var first = new object();
+            var second = new object();
+
+            order.MoveToTop(first);
+            order.MoveToTop(second);
+            order.MoveToTop(first);
+
+            Assert.AreEqual(2, order.Count);
+            Assert.AreSame(first, order.Top);
+            order.RemoveTop();
+            Assert.AreSame(second, order.Top);
+        }
+
+        [Test]
+        public void TransitionState_NewTransitionInvalidatesOldCompletion()
+        {
+            UIViewTransitionState transition = default;
+            Assert.IsFalse(transition.CanHide);
+            int showing = transition.Begin(UIViewState.Showing);
+            Assert.IsTrue(transition.IsVisible);
+
+            int hiding = transition.Begin(UIViewState.Hiding);
+
+            Assert.IsFalse(transition.IsCurrent(showing));
+            Assert.IsTrue(transition.IsCurrent(hiding));
+            Assert.IsFalse(transition.IsVisible);
+            Assert.IsFalse(transition.CanHide);
+        }
+
+        [Test]
         public void Hide_WhenAlreadyHidden_DoesNotCallCloseLifecycle()
         {
             MockScreen screen = CreateScreen();

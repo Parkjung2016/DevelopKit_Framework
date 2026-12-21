@@ -8,13 +8,8 @@ using UnityEngine.InputSystem;
 namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
 {
     /// <summary>실행 조건, 비용, 효과와 사용자 동작을 정의하는 Ability 에셋입니다.</summary>
-#if UNITY_6000_5_OR_NEWER
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-#endif
     public abstract class AbilitySO : ScriptableObject
     {
-        private static readonly List<AbilityCostGroup> NoCosts = new(0);
-
         [SerializeField] private GameplayTag abilityTag = default;
         [SerializeField] private GameplayTagContainer blockedByTags = new();
         [SerializeField] private bool activateWhenGranted = false;
@@ -24,7 +19,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         private ObjectAbilitySystem system;
         private MonoBehaviour owner;
         private AbilityContext activeContext;
-        [NonSerialized] private List<AbilityCostGroup> costGroups;
+        [NonSerialized] private IReadOnlyList<AbilityCosts.Group> costGroups;
 
         public event Action<AbilityContext> OnActivated;
         public event Action<AbilityContext> OnEnded;
@@ -43,7 +38,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         {
             system = abilitySystem;
             owner = abilityOwner;
-            BuildCostGroups();
+            costGroups = AbilityCosts.Build(statCosts);
             OnRegistered();
         }
 
@@ -65,7 +60,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
                 return false;
             }
 
-            if (!CanPayCosts(context.GetStats(AbilityStatTarget.Self), out failureReason))
+            if (!AbilityCosts.CanPay(GetCostGroups(), context.GetStats(AbilityStatTarget.Self), out failureReason))
                 return false;
 
             for (int i = 0; i < effects.Count; i++)
@@ -82,7 +77,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         {
             activeContext = context;
             IsActive = true;
-            PayCosts(context.GetStats(AbilityStatTarget.Self));
+            AbilityCosts.Pay(GetCostGroups(), context.GetStats(AbilityStatTarget.Self));
 
             for (int i = 0; i < effects.Count; i++)
                 effects[i]?.Apply(context);
@@ -154,112 +149,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
         {
         }
 
-        private bool CanPayCosts(StatCollection statCollection, out string failureReason)
-        {
-            EnsureCostGroups();
-            for (int i = 0; i < costGroups.Count; i++)
-            {
-                AbilityCostGroup cost = costGroups[i];
-                if (statCollection == null || !statCollection.TryGetStat(cost.StatId, out Stat stat))
-                {
-                    failureReason = $"Cost Stat '{cost.StatId.Value}' was not found.";
-                    return false;
-                }
-
-                if (stat.BaseValue - cost.Calculate(stat) < stat.MinValue)
-                {
-                    failureReason = $"Not enough {stat.Id.Value}.";
-                    return false;
-                }
-            }
-
-            failureReason = null;
-            return true;
-        }
-
-        private void PayCosts(StatCollection statCollection)
-        {
-            EnsureCostGroups();
-            for (int i = 0; i < costGroups.Count; i++)
-            {
-                AbilityCostGroup cost = costGroups[i];
-                if (statCollection != null && statCollection.TryGetStat(cost.StatId, out Stat stat))
-                    stat.AddBaseValue(-cost.Calculate(stat));
-            }
-        }
-
-        private void EnsureCostGroups()
-        {
-            if (costGroups == null)
-                BuildCostGroups();
-        }
-
-        private void BuildCostGroups()
-        {
-            int capacity = statCosts?.Count ?? 0;
-            List<AbilityCostGroup> groups = null;
-
-            for (int i = 0; i < capacity; i++)
-            {
-                AbilityStatCost cost = statCosts[i];
-                if (cost == null || !cost.HasCost)
-                    continue;
-
-                groups ??= new List<AbilityCostGroup>(capacity);
-                int groupIndex = -1;
-                for (int j = 0; j < groups.Count; j++)
-                {
-                    if (groups[j].StatId.Equals(cost.StatId))
-                    {
-                        groupIndex = j;
-                        break;
-                    }
-                }
-
-                AbilityCostGroup group = groupIndex >= 0
-                    ? groups[groupIndex]
-                    : new AbilityCostGroup(cost.StatId);
-                group.Add(cost);
-
-                if (groupIndex >= 0)
-                    groups[groupIndex] = group;
-                else
-                    groups.Add(group);
-            }
-
-            costGroups = groups ?? NoCosts;
-        }
-
-        private struct AbilityCostGroup
-        {
-            private float amount;
-            private float baseValuePercent;
-            private float maxValuePercent;
-
-            public AbilityCostGroup(StatId statId)
-            {
-                StatId = statId;
-                amount = 0f;
-                baseValuePercent = 0f;
-                maxValuePercent = 0f;
-            }
-
-            public StatId StatId { get; }
-
-            public void Add(AbilityStatCost cost)
-            {
-                amount += cost.Amount;
-                if (cost.PercentBase == StatCostPercentBase.MaxValue)
-                    maxValuePercent += cost.Percent;
-                else
-                    baseValuePercent += cost.Percent;
-            }
-
-            public float Calculate(Stat stat) =>
-                Math.Max(0f,
-                    amount +
-                    stat.BaseValue * baseValuePercent * 0.01f +
-                    stat.MaxValue * maxValuePercent * 0.01f);
-        }
+        private IReadOnlyList<AbilityCosts.Group> GetCostGroups() =>
+            costGroups ??= AbilityCosts.Build(statCosts);
     }
 }

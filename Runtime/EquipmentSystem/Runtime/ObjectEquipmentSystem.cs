@@ -156,10 +156,15 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                 : this.GetComponentInHierarchy<ObjectInventorySystem>(true);
         }
 
-        private ObjectEquipmentVisualHost FindVisualHost() =>
-            characterRoot != null
+        private ObjectEquipmentVisualHost FindVisualHost()
+        {
+            if (TryGetComponent(out ObjectEquipmentVisualHost local))
+                return local;
+
+            return characterRoot != null
                 ? characterRoot.GetComponentInChildren<ObjectEquipmentVisualHost>(true)
                 : this.GetComponentInHierarchy<ObjectEquipmentVisualHost>(true);
+        }
 
         private InventoryChangeResult Complete(InventoryChangeResult result)
         {

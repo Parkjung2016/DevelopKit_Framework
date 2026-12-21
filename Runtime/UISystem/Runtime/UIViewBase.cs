@@ -16,13 +16,12 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
         [SerializeField] private UIViewBackBehavior backBehavior = UIViewBackBehavior.CloseOnBack;
 
         private CanvasGroup canvasGroup;
-        private UIViewState state = UIViewState.Hidden;
+        private UIViewTransitionState transition;
         private object currentContext;
         private string runtimeLayerId;
         private int? runtimePriority;
         private string catalogViewId;
         private int duplicateDisplayIndex;
-        private int transitionVersion;
 
         /// <summary>뷰 ID입니다. 카탈로그 등록 시 viewId, 아니면 프리팹 루트 이름입니다.</summary>
         public virtual string ViewId => string.IsNullOrEmpty(catalogViewId) ? gameObject.name : catalogViewId;
@@ -37,9 +36,9 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
 
         public int Priority => runtimePriority ?? priority;
 
-        public UIViewState State => state;
+        public UIViewState State => transition.State;
 
-        public bool IsVisible => state is UIViewState.Showing or UIViewState.Shown;
+        public bool IsVisible => transition.IsVisible;
 
         public bool CloseOnBack => backBehavior == UIViewBackBehavior.CloseOnBack;
 
@@ -76,25 +75,24 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
                 return;
             }
 
-            int version = ++transitionVersion;
-            state = UIViewState.Showing;
+            int version = transition.Begin(UIViewState.Showing);
             SetActiveHidden();
             try
             {
                 await OnOpen(context, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                if (this == null || version != transitionVersion)
+                if (this == null || !transition.IsCurrent(version))
                     return;
 
                 SetVisible(true);
-                state = UIViewState.Shown;
+                transition.Complete(UIViewState.Shown);
             }
             catch
             {
-                if (this != null && version == transitionVersion)
+                if (this != null && transition.IsCurrent(version))
                 {
                     SetVisible(false, immediate: true);
-                    state = UIViewState.Hidden;
+                    transition.Complete(UIViewState.Hidden);
                     currentContext = null;
                     ClearOpenOverrides();
                 }
@@ -112,40 +110,39 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
                 return;
             }
 
-            state = UIViewState.Showing;
+            transition.Begin(UIViewState.Showing);
             SetActiveHidden();
             OnOpen(context);
             SetVisible(true);
-            state = UIViewState.Shown;
+            transition.Complete(UIViewState.Shown);
         }
 #endif
 
 #if UNITASK_INSTALLED
         public async UniTask Hide(bool immediate = false, CancellationToken cancellationToken = default)
         {
-            if (state is UIViewState.Hidden or UIViewState.Hiding)
+            if (!transition.CanHide)
                 return;
 
-            int version = ++transitionVersion;
-            state = UIViewState.Hiding;
+            int version = transition.Begin(UIViewState.Hiding);
             try
             {
                 await OnClose(cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                if (this == null || version != transitionVersion)
+                if (this == null || !transition.IsCurrent(version))
                     return;
 
                 SetVisible(false, immediate);
-                state = UIViewState.Hidden;
+                transition.Complete(UIViewState.Hidden);
                 currentContext = null;
                 ClearOpenOverrides();
             }
             catch
             {
-                if (this != null && version == transitionVersion)
+                if (this != null && transition.IsCurrent(version))
                 {
                     SetVisible(true);
-                    state = UIViewState.Shown;
+                    transition.Complete(UIViewState.Shown);
                 }
 
                 throw;
@@ -154,13 +151,13 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
 #else
         public void Hide(bool immediate = false)
         {
-            if (state is UIViewState.Hidden or UIViewState.Hiding)
+            if (!transition.CanHide)
                 return;
 
-            state = UIViewState.Hiding;
+            transition.Begin(UIViewState.Hiding);
             OnClose();
             SetVisible(false, immediate);
-            state = UIViewState.Hidden;
+            transition.Complete(UIViewState.Hidden);
             currentContext = null;
             ClearOpenOverrides();
         }

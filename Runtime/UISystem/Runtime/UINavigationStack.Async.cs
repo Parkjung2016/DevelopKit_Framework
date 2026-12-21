@@ -15,13 +15,7 @@ namespace PJDev.DevelopKit.Framework.UISystem.Runtime
             if (current != null && current != screen)
                 await current.Hide(false, cancellationToken);
 
-            if (!screens.Contains(screen))
-                screens.Add(screen);
-            else
-            {
-                screens.Remove(screen);
-                screens.Add(screen);
-            }
+            screens.MoveToTop(screen);
 
             await screen.Show(context, cancellationToken);
         }

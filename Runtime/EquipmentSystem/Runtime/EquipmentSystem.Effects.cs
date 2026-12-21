@@ -4,6 +4,26 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 {
     public sealed partial class EquipmentSystem
     {
+        private void ApplyMoveResult(
+            InventoryContainer container,
+            int equipSlotIndex,
+            in ItemStack previousStack,
+            string otherContainerId,
+            int otherSlotIndex,
+            in InventoryChangeResult result,
+            bool equipping)
+        {
+            if (!result.Success || !container.TryGetSlot(equipSlotIndex, out InventorySlot currentSlot))
+                return;
+
+            ItemStack currentStack = currentSlot.Stack;
+            EquipmentChangeType change = equipping
+                ? (previousStack.IsEmpty ? EquipmentChangeType.Equip : EquipmentChangeType.Swap)
+                : (currentStack.IsEmpty ? EquipmentChangeType.Unequip : EquipmentChangeType.Swap);
+            ApplySlotTransition(equipSlotIndex, previousStack, currentStack);
+            RaiseChanged(change, equipSlotIndex, previousStack, currentStack, otherContainerId, otherSlotIndex, result);
+        }
+
         private void ApplySlotTransition(
             int equipSlotIndex,
             in ItemStack previousStack,

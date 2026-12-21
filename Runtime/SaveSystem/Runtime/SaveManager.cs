@@ -169,7 +169,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
             out byte[] fileBytes)
         {
             fileBytes = null;
-            if (bytes == null || bytes.Length == 0)
+            if (!SaveDataValidation.HasData(bytes))
             {
                 return SaveResult.Failure(
                     SaveError.InvalidData,

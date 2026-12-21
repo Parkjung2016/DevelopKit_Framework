@@ -170,6 +170,29 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime.Tests
         }
 
         [Test]
+        public void ActivationRules_RejectsAnActiveAbility()
+        {
+            Assert.IsFalse(AbilityActivationRules.CanAttempt(true, null, null));
+            Assert.IsTrue(AbilityActivationRules.CanAttempt(false, null, null));
+        }
+
+        [Test]
+        public void Costs_UseBothPercentBasesAndAllowExactBalance()
+        {
+            var costs = AbilityCosts.Build(new[]
+            {
+                new AbilityStatCost(Health, amount: 5f, percent: 10f),
+                new AbilityStatCost(Health, amount: 0f, percent: 40f, percentBase: StatCostPercentBase.MaxValue)
+            });
+
+            Assert.AreEqual(1, costs.Count);
+            Assert.IsTrue(AbilityCosts.CanPay(costs, sourceStats.Stats, out _));
+            Assert.AreEqual(50f, sourceStats.GetBaseValue(Health));
+            AbilityCosts.Pay(costs, sourceStats.Stats);
+            Assert.AreEqual(0f, sourceStats.GetBaseValue(Health));
+        }
+
+        [Test]
         public void Costs_AreCombinedBeforeActivationAndPaidOnce()
         {
             TestAbility ability = ScriptableObject.CreateInstance<TestAbility>();

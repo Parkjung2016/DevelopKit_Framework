@@ -122,6 +122,40 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Tests
         }
 
         [Test]
+        public void OnValueChanged_IgnoresSmallRoundingNoise()
+        {
+            int callCount = 0;
+            hp.OnValueChanged += (_, _, _) => callCount++;
+
+            hp.BaseValue = 50.00001f;
+            Assert.AreEqual(50f, hp.BaseValue);
+            Assert.AreEqual(0, callCount);
+
+            hp.BaseValue = 50.01f;
+            Assert.AreEqual(50.01f, hp.Value);
+            Assert.AreEqual(1, callCount);
+        }
+
+        [Test]
+        public void Modifiers_UpdateTotalsWithoutRaisingAnEventWhileValueIsCapped()
+        {
+            hp.BaseValue = 100f;
+            int callCount = 0;
+            hp.OnValueChanged += (_, _, _) => callCount++;
+
+            hp.SetModifier("buff", new StatModifier(flat: 25f, percent: 50f));
+
+            Assert.AreEqual(100f, hp.Value);
+            Assert.AreEqual(25f, hp.FlatModifierTotal);
+            Assert.AreEqual(50f, hp.PercentModifierTotal);
+            Assert.AreEqual(0, callCount);
+
+            hp.BaseValue = 25f;
+            Assert.AreEqual(75f, hp.Value);
+            Assert.AreEqual(1, callCount);
+        }
+
+        [Test]
         public void ClearModifiers_RestoresBaseValue()
         {
             hp.SetFlatModifier("flat", 5f);

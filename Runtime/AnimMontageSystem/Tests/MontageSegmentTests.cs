@@ -33,6 +33,19 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Tests
         }
 
         [Test]
+        public void LoopingSegment_WrapsAtEndAndBeforeTrimStartWithoutWrappingPlayableTime()
+        {
+            AnimationClip clip = fixture.CreateClip(2f, true);
+            MontageSegment segment = fixture.CreateAnimationSegment(
+                clip, startTime: 2f, clipStartTime: 0.5f, clipEndTime: 1.5f);
+
+            Assert.AreEqual(0.5f, segment.NormalizeClipTime(1.5f), 0.0001f);
+            Assert.AreEqual(1.25f, segment.NormalizeClipTime(0.25f), 0.0001f);
+            Assert.AreEqual(2.75f, segment.ToPlayableClipTime(4.25f), 0.0001f);
+            Assert.AreEqual(0.75f, segment.ToClipTime(4.25f), 0.0001f);
+        }
+
+        [Test]
         public void LoopingSegment_WrapsWithinTrimmedClipRange()
         {
             AnimationClip clip = fixture.CreateClip(2f, true);

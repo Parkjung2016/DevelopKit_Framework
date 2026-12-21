@@ -2,11 +2,10 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using UnityEngine;
 
 namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
 {
-    public sealed class LocalFileSaveStorage : ISaveStorage, IAsyncSaveStorage
+    public sealed partial class LocalFileSaveStorage : ISaveStorage, IAsyncSaveStorage
     {
         private const int BufferSize = 4096;
 
@@ -18,7 +17,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
         {
             this.saveDirectory = Path.GetFullPath(
                 string.IsNullOrWhiteSpace(saveDirectory)
-                    ? Path.Combine(Application.persistentDataPath, "Saves")
+                    ? GetDefaultSaveDirectory()
                     : saveDirectory);
             this.fileExtension = NormalizeExtension(fileExtension);
         }
@@ -37,7 +36,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
             try
             {
                 byte[] data = File.ReadAllBytes(path);
-                return data.Length > 0
+                return SaveDataValidation.HasData(data)
                     ? SaveStorageReadResult.Success(data)
                     : SaveStorageReadResult.Failed("The save file is empty.");
             }
@@ -57,7 +56,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
 
         public bool Write(string slotId, byte[] data)
         {
-            if (data == null || data.Length == 0 || !TryGetPath(slotId, out string path))
+            if (!SaveDataValidation.HasData(data) || !TryGetPath(slotId, out string path))
                 return false;
 
             fileLock.Wait();
@@ -104,7 +103,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
                     BufferSize,
                     FileOptions.Asynchronous | FileOptions.SequentialScan);
 
-                if (stream.Length <= 0)
+                if (!SaveDataValidation.HasData(stream.Length))
                     return SaveStorageReadResult.Failed("The save file is empty.");
 
                 if (stream.Length > int.MaxValue)
@@ -151,7 +150,7 @@ namespace PJDev.DevelopKit.Framework.SaveSystem.Runtime
             byte[] data,
             CancellationToken cancellationToken = default)
         {
-            if (data == null || data.Length == 0 || !TryGetPath(slotId, out string path))
+            if (!SaveDataValidation.HasData(data) || !TryGetPath(slotId, out string path))
                 return false;
 
             await fileLock.WaitAsync(cancellationToken).ConfigureAwait(false);

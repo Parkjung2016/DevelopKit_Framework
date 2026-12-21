@@ -49,7 +49,7 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
             float percentValue = percentBase == StatCostPercentBase.MaxValue
                 ? stat.MaxValue
                 : stat.BaseValue;
-            return Math.Max(0f, amount + percentValue * percent * 0.01f);
+            return AbilityCosts.Calculate(amount, percentValue, percent);
         }
 
         internal bool TryGetStat(StatCollection stats, out Stat result)

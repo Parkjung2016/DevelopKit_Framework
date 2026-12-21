@@ -30,8 +30,8 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
             get => baseValue;
             set
             {
-                float clamped = Mathf.Clamp(value, MinValue, MaxValue);
-                if (Mathf.Approximately(baseValue, clamped))
+                float clamped = Math.Clamp(value, MinValue, MaxValue);
+                if (StatMath.NearlyEqual(baseValue, clamped))
                     return;
 
                 baseValue = clamped;
@@ -44,8 +44,8 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
         public float PercentModifierTotal => percentModifierTotal;
         public int ModifierCount => modifiers.Count;
         public bool HasModifiers => modifiers.Count > 0;
-        public bool IsMax => Mathf.Approximately(value, MaxValue);
-        public bool IsMin => Mathf.Approximately(value, MinValue);
+        public bool IsMax => StatMath.NearlyEqual(value, MaxValue);
+        public bool IsMin => StatMath.NearlyEqual(value, MinValue);
 
         public Stat(in StatDefinition definition)
         {
@@ -57,7 +57,7 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
             StatIcon = definition.StatIcon;
             MinValue = definition.MinValue;
             MaxValue = definition.MaxValue;
-            baseValue = Mathf.Clamp(definition.BaseValue, MinValue, MaxValue);
+            baseValue = definition.BaseValue;
             value = baseValue;
         }
 
@@ -78,8 +78,8 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
             ValidateKey(key);
             modifiers.TryGetValue(key, out StatModifier previous);
 
-            if (Mathf.Approximately(previous.Flat, modifier.Flat) &&
-                Mathf.Approximately(previous.Percent, modifier.Percent))
+            if (StatMath.NearlyEqual(previous.Flat, modifier.Flat) &&
+                StatMath.NearlyEqual(previous.Percent, modifier.Percent))
                 return;
 
             if (modifier.IsEmpty)
@@ -116,7 +116,7 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
         {
             ValidateKey(key);
             if (!modifiers.TryGetValue(key, out StatModifier modifier) ||
-                Mathf.Approximately(modifier.Flat, 0f))
+                StatMath.NearlyEqual(modifier.Flat, 0f))
                 return false;
 
             SetModifier(key, modifier.WithFlat(0f));
@@ -127,7 +127,7 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
         {
             ValidateKey(key);
             if (!modifiers.TryGetValue(key, out StatModifier modifier) ||
-                Mathf.Approximately(modifier.Percent, 0f))
+                StatMath.NearlyEqual(modifier.Percent, 0f))
                 return false;
 
             SetModifier(key, modifier.WithPercent(0f));
@@ -194,10 +194,9 @@ namespace PJDev.DevelopKit.Framework.StatSystem.Runtime
         private void Recalculate()
         {
             float previous = value;
-            float multiplier = 1f + percentModifierTotal * 0.01f;
-            value = Mathf.Clamp((baseValue + flatModifierTotal) * multiplier, MinValue, MaxValue);
+            value = StatMath.CalculateValue(baseValue, flatModifierTotal, percentModifierTotal, MinValue, MaxValue);
 
-            if (!Mathf.Approximately(value, previous))
+            if (!StatMath.NearlyEqual(value, previous))
                 OnValueChanged?.Invoke(this, value, previous);
         }
 

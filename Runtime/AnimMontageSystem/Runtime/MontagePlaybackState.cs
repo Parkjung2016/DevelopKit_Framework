@@ -1,5 +1,3 @@
-﻿using UnityEngine;
-
 namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
 {
     /// <summary>
@@ -14,15 +12,13 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
         public bool IsPlaying { get; private set; }
         public bool IsPaused { get; private set; }
 
-        public float NormalizedTime => Duration > 0f
-            ? Mathf.Clamp01(CurrentTime / Duration)
-            : 0f;
+        public float NormalizedTime => MontageTimeMath.NormalizedTime(CurrentTime, Duration);
 
         public void Begin(AnimMontageSO montage, float startTime)
         {
             Montage = montage;
             Duration = montage != null ? montage.Length : 0f;
-            CurrentTime = Mathf.Clamp(startTime, 0f, Duration);
+            CurrentTime = MontageTimeMath.Clamp(startTime, 0f, Duration);
             PreviousTime = CurrentTime;
             IsPlaying = montage != null;
             IsPaused = false;
@@ -54,7 +50,7 @@ namespace PJDev.DevelopKit.Framework.AnimMontageSystem.Runtime
         {
             PreviousTime = CurrentTime;
             CurrentTime = Montage != null
-                ? Mathf.Clamp(time, 0f, Duration)
+                ? MontageTimeMath.Clamp(time, 0f, Duration)
                 : 0f;
         }
     }

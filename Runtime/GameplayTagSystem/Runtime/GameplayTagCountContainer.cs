@@ -35,13 +35,11 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
 
     internal struct GameplayTagCountEntry
     {
-        public int ExplicitCount;
-        public int TotalCount;
+        public GameplayTagCounts Counts;
         public OnTagCountChangedDelegate OnAnyChange;
         public OnTagCountChangedDelegate OnNewOrRemove;
 
-        public readonly bool IsEmpty => ExplicitCount == 0 &&
-                                        TotalCount == 0 &&
+        public readonly bool IsEmpty => Counts.IsEmpty &&
                                         OnAnyChange == null &&
                                         OnNewOrRemove == null;
     }
@@ -166,14 +164,14 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
         {
             EnsureCurrentGeneration();
             tag.ValidateIsValid();
-            return entries.TryGetValue(tag, out GameplayTagCountEntry entry) ? entry.TotalCount : 0;
+            return entries.TryGetValue(tag, out GameplayTagCountEntry entry) ? entry.Counts.Total : 0;
         }
 
         public int GetExplicitTagCount(GameplayTag tag)
         {
             EnsureCurrentGeneration();
             tag.ValidateIsValid();
-            return entries.TryGetValue(tag, out GameplayTagCountEntry entry) ? entry.ExplicitCount : 0;
+            return entries.TryGetValue(tag, out GameplayTagCountEntry entry) ? entry.Counts.Explicit : 0;
         }
 
         public void RegisterTagEventCallback(
@@ -294,11 +292,10 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
                 {
                     GameplayTag tag = keys[i];
                     GameplayTagCountEntry entry = entries[tag];
-                    if (entry.TotalCount > 0)
+                    if (entry.Counts.Total > 0)
                         QueueCountChanged(tag, 0, entry, wasAddedOrRemoved: true, callbacks);
 
-                    entry.ExplicitCount = 0;
-                    entry.TotalCount = 0;
+                    entry.Counts = default;
                     SetOrRemoveEntry(tag, entry);
                 }
 
@@ -335,25 +332,22 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
             List<DeferredTagChangedDelegate> callbacks)
         {
             entries.TryGetValue(tag, out GameplayTagCountEntry explicitEntry);
-            bool isNewExplicitTag = explicitEntry.ExplicitCount == 0;
-            explicitEntry.ExplicitCount++;
+            bool isNewExplicitTag = explicitEntry.Counts.AddExplicit();
             entries[tag] = explicitEntry;
 
             if (isNewExplicitTag)
-                InsertIndex(indices.Explicit, tag.RuntimeIndex);
+                GameplayTagIndexSet.Add(indices.Explicit, tag.RuntimeIndex);
 
             foreach (GameplayTag hierarchyTag in tag.HierarchyTags)
             {
                 entries.TryGetValue(hierarchyTag, out GameplayTagCountEntry entry);
-                int previousCount = entry.TotalCount;
-                entry.TotalCount = previousCount + 1;
+                bool added = entry.Counts.AddTotal();
                 entries[hierarchyTag] = entry;
 
-                bool added = previousCount == 0;
                 if (added)
-                    InsertIndex(indices.Implicit, hierarchyTag.RuntimeIndex);
+                    GameplayTagIndexSet.Add(indices.Implicit, hierarchyTag.RuntimeIndex);
 
-                QueueCountChanged(hierarchyTag, entry.TotalCount, entry, added, callbacks);
+                QueueCountChanged(hierarchyTag, entry.Counts.Total, entry, added, callbacks);
             }
         }
 
@@ -362,28 +356,26 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
             List<DeferredTagChangedDelegate> callbacks)
         {
             if (!entries.TryGetValue(tag, out GameplayTagCountEntry explicitEntry) ||
-                explicitEntry.ExplicitCount == 0)
+                !explicitEntry.Counts.TryRemoveExplicit(out bool removedExplicit))
             {
                 GameplayTagUtility.WarnNotExplicitlyAddedTagRemoval(tag);
                 return;
             }
 
-            explicitEntry.ExplicitCount--;
             entries[tag] = explicitEntry;
-            if (explicitEntry.ExplicitCount == 0)
-                RemoveIndex(indices.Explicit, tag.RuntimeIndex);
+            if (removedExplicit)
+                GameplayTagIndexSet.Remove(indices.Explicit, tag.RuntimeIndex);
 
             foreach (GameplayTag hierarchyTag in tag.HierarchyTags)
             {
-                if (!entries.TryGetValue(hierarchyTag, out GameplayTagCountEntry entry) || entry.TotalCount == 0)
+                if (!entries.TryGetValue(hierarchyTag, out GameplayTagCountEntry entry) ||
+                    !entry.Counts.TryRemoveTotal(out bool removed))
                     continue;
 
-                entry.TotalCount--;
-                bool removed = entry.TotalCount == 0;
                 if (removed)
-                    RemoveIndex(indices.Implicit, hierarchyTag.RuntimeIndex);
+                    GameplayTagIndexSet.Remove(indices.Implicit, hierarchyTag.RuntimeIndex);
 
-                QueueCountChanged(hierarchyTag, entry.TotalCount, entry, removed, callbacks);
+                QueueCountChanged(hierarchyTag, entry.Counts.Total, entry, removed, callbacks);
                 SetOrRemoveEntry(hierarchyTag, entry);
             }
         }
@@ -413,20 +405,6 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
         {
             for (int i = 0; i < callbacks.Count; i++)
                 callbacks[i].Execute();
-        }
-
-        private static void InsertIndex(List<int> indicesList, int runtimeIndex)
-        {
-            int index = BinarySearchUtility.Search(indicesList, runtimeIndex);
-            if (index < 0)
-                indicesList.Insert(~index, runtimeIndex);
-        }
-
-        private static void RemoveIndex(List<int> indicesList, int runtimeIndex)
-        {
-            int index = BinarySearchUtility.Search(indicesList, runtimeIndex);
-            if (index >= 0)
-                indicesList.RemoveAt(index);
         }
 
         private void SetOrRemoveEntry(GameplayTag tag, GameplayTagCountEntry entry)
@@ -465,9 +443,9 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
                 {
                     GameplayTag key = keys[i];
                     GameplayTagCountEntry entry = entries[key];
-                    entry.TotalCount = 0;
-                    if (entry.ExplicitCount > 0 && !GameplayTagManager.RequestTag(key.Name, false).IsValid)
-                        entry.ExplicitCount = 0;
+                    entry.Counts.ClearTotal();
+                    if (entry.Counts.Explicit > 0 && !GameplayTagManager.RequestTag(key.Name, false).IsValid)
+                        entry.Counts.ClearExplicit();
 
                     SetOrRemoveEntry(key, entry);
                 }
@@ -476,19 +454,19 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
                 {
                     GameplayTag key = keys[i];
                     if (!entries.TryGetValue(key, out GameplayTagCountEntry explicitEntry) ||
-                        explicitEntry.ExplicitCount == 0)
+                        explicitEntry.Counts.Explicit == 0)
                     {
                         continue;
                     }
 
                     GameplayTag currentTag = GameplayTagManager.RequestTag(key.Name, false);
-                    InsertIndex(indices.Explicit, currentTag.RuntimeIndex);
+                    GameplayTagIndexSet.Add(indices.Explicit, currentTag.RuntimeIndex);
                     foreach (GameplayTag hierarchyTag in currentTag.HierarchyTags)
                     {
                         entries.TryGetValue(hierarchyTag, out GameplayTagCountEntry hierarchyEntry);
-                        hierarchyEntry.TotalCount += explicitEntry.ExplicitCount;
+                        hierarchyEntry.Counts.AddTotal(explicitEntry.Counts.Explicit);
                         entries[hierarchyTag] = hierarchyEntry;
-                        InsertIndex(indices.Implicit, hierarchyTag.RuntimeIndex);
+                        GameplayTagIndexSet.Add(indices.Implicit, hierarchyTag.RuntimeIndex);
                     }
                 }
             }

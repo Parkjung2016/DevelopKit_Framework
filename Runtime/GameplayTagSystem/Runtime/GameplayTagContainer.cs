@@ -222,78 +222,20 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
         internal void AddIntersection<T, U>(in T lhs, in U rhs) where T : IReadOnlyGameplayTagContainer where U : IReadOnlyGameplayTagContainer
         {
             generation = GameplayTagManager.Generation;
-            static void OrderedListIntersection(List<int> a, List<int> b, List<int> dst)
-            {
-                int i = 0, j = 0;
-                while (i < a.Count && j < b.Count)
-                {
-                    int aElement = a[i], bElement = b[j];
-                    if (aElement == bElement)
-                    {
-                        dst.Add(aElement);
-                        i++;
-                        j++;
-                        continue;
-                    }
-
-                    if (aElement < bElement)
-                    {
-                        i++;
-                        continue;
-                    }
-
-                    j++;
-                }
-            }
-
             if (lhs.IsEmpty || rhs.IsEmpty)
                 return;
 
             if (!indices.IsCreated)
                 indices = GameplayTagContainerIndices.Create();
 
-            OrderedListIntersection(lhs.Indices.Explicit, rhs.Indices.Explicit, indices.Explicit);
-            OrderedListIntersection(lhs.Indices.Implicit, rhs.Indices.Implicit, indices.Implicit);
+            GameplayTagIndexSet.Intersect(lhs.Indices.Explicit, rhs.Indices.Explicit, indices.Explicit);
+            GameplayTagIndexSet.Intersect(lhs.Indices.Implicit, rhs.Indices.Implicit, indices.Implicit);
             UpdateSerializedTagNames();
         }
 
         /// <summary>두 컨테이너의 합집합을 담은 새 컨테이너를 만듭니다.</summary>
         public static GameplayTagContainer Union<T, U>(in T lhs, in U rhs) where T : IReadOnlyGameplayTagContainer where U : IReadOnlyGameplayTagContainer
         {
-            static void OrderedListUnion(List<int> a, List<int> b, List<int> dst)
-            {
-                dst.Capacity = Mathf.Max(dst.Capacity, a.Count + b.Count);
-
-                int i = 0, j = 0;
-                while (i < a.Count && j < b.Count)
-                {
-                    int aElement = a[i], bElement = b[j];
-                    if (aElement == bElement)
-                    {
-                        dst.Add(aElement);
-                        i++;
-                        j++;
-                        continue;
-                    }
-
-                    if (aElement < bElement)
-                    {
-                        dst.Add(aElement);
-                        i++;
-                        continue;
-                    }
-
-                    dst.Add(bElement);
-                    j++;
-                }
-
-                for (; i < a.Count; i++)
-                    dst.Add(a[i]);
-
-                for (; j < b.Count; j++)
-                    dst.Add(b[j]);
-            }
-
             GameplayTagContainer union = new();
             union.generation = GameplayTagManager.Generation;
             GameplayTagContainerIndices.Create(ref union.indices);
@@ -307,8 +249,8 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
             if (rhs.IsEmpty)
                 return new GameplayTagContainer(lhs);
 
-            OrderedListUnion(lhs.Indices.Explicit, rhs.Indices.Explicit, union.indices.Explicit);
-            OrderedListUnion(lhs.Indices.Implicit, rhs.Indices.Implicit, union.indices.Implicit);
+            GameplayTagIndexSet.Union(lhs.Indices.Explicit, rhs.Indices.Explicit, union.indices.Explicit);
+            GameplayTagIndexSet.Union(lhs.Indices.Implicit, rhs.Indices.Implicit, union.indices.Implicit);
             union.UpdateSerializedTagNames();
 
             return union;
@@ -411,11 +353,9 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
             tag.ValidateIsValid();
 
             GameplayTagContainerIndices.Create(ref indices);
-            int index = BinarySearchUtility.Search(indices.Explicit, tag.RuntimeIndex);
-            if (index >= 0)
+            if (!GameplayTagIndexSet.Add(indices.Explicit, tag.RuntimeIndex))
                 return;
 
-            indices.Explicit.Insert(~index, tag.RuntimeIndex);
             AddImplicitTagsFor(tag);
             UpdateSerializedTagNames();
         }
@@ -429,12 +369,8 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
             foreach (GameplayTag tag in container.GetExplicitTags())
             {
                 tag.ValidateIsValid();
-                int index = BinarySearchUtility.Search(indices.Explicit, tag.RuntimeIndex);
-                if (index >= 0)
-                    continue;
-
-                indices.Explicit.Insert(~index, tag.RuntimeIndex);
-                AddImplicitTagsFor(tag);
+                if (GameplayTagIndexSet.Add(indices.Explicit, tag.RuntimeIndex))
+                    AddImplicitTagsFor(tag);
             }
 
             UpdateSerializedTagNames();
@@ -449,14 +385,12 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
             if (!indices.IsCreated)
                 return;
 
-            int index = BinarySearchUtility.Search(indices.Explicit, tag.RuntimeIndex);
-            if (index < 0)
+            if (!GameplayTagIndexSet.Remove(indices.Explicit, tag.RuntimeIndex))
             {
                 GameplayTagUtility.WarnNotExplicitlyAddedTagRemoval(tag);
                 return;
             }
 
-            indices.Explicit.RemoveAt(index);
             FillImplicitTags();
             UpdateSerializedTagNames();
         }
@@ -471,14 +405,8 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
 
             foreach (GameplayTag tag in other.GetExplicitTags())
             {
-                int index = BinarySearchUtility.Search(indices.Explicit, tag.RuntimeIndex);
-                if (index < 0)
-                {
+                if (!GameplayTagIndexSet.Remove(indices.Explicit, tag.RuntimeIndex))
                     GameplayTagUtility.WarnNotExplicitlyAddedTagRemoval(tag);
-                    continue;
-                }
-
-                indices.Explicit.RemoveAt(index);
             }
 
             FillImplicitTags();
@@ -491,11 +419,8 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Runtime
             for (int i = tags.Length - 1; i >= 0; i--)
             {
                 GameplayTag parent = tags[i];
-                int index = BinarySearchUtility.Search(indices.Implicit, parent.RuntimeIndex);
-                if (index >= 0)
+                if (!GameplayTagIndexSet.Add(indices.Implicit, parent.RuntimeIndex))
                     break;
-
-                indices.Implicit.Insert(~index, parent.RuntimeIndex);
             }
         }
 

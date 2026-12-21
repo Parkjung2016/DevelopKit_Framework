@@ -96,6 +96,19 @@ namespace PJDev.DevelopKit.Framework.NotificationDotSystem.Tests
         }
 
         [Test]
+        public void ParentCount_RecoversFromSaturationWhenAChildIsCleared()
+        {
+            system.SetCount("Menu/Inbox", int.MaxValue);
+            system.SetCount("Menu/Rewards", 3);
+            Assert.That(system.GetCount("Menu"), Is.EqualTo(int.MaxValue));
+
+            system.Clear("Menu/Inbox");
+
+            Assert.That(system.GetCount("Menu"), Is.EqualTo(3));
+            Assert.That(system.GetDirectCount("Menu"), Is.Zero);
+        }
+
+        [Test]
         public void EnumValues_AreAggregatedByEnumType()
         {
             system.SetCount(TestNotification.Inbox, 2);

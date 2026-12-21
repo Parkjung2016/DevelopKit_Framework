@@ -19,26 +19,8 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             if (!equipmentContainer.TryGetSlot(equipSlotIndex, out InventorySlot equipSlot))
                 return InventoryChangeResult.Fail(InventoryChangeType.Move, InventoryFailReason.InvalidSlotIndex, secondarySlotIndex: equipSlotIndex);
 
-            ItemStack previousStack = equipSlot.Stack;
-            bool wasEquipped = !equipSlot.IsEmpty;
-
             InventoryChangeResult result = group.TryMoveBetween(sourceContainerId, sourceSlotIndex, equipmentContainerId, equipSlotIndex);
-            if (!result.Success)
-                return result;
-
-            if (!equipmentContainer.TryGetSlot(equipSlotIndex, out InventorySlot currentSlot))
-                return result;
-
-            ApplySlotTransition(equipSlotIndex, previousStack, currentSlot.Stack);
-            RaiseChanged(
-                wasEquipped ? EquipmentChangeType.Swap : EquipmentChangeType.Equip,
-                equipSlotIndex,
-                previousStack,
-                currentSlot.Stack,
-                sourceContainerId,
-                sourceSlotIndex,
-                result);
-
+            ApplyMoveResult(equipmentContainer, equipSlotIndex, equipSlot.Stack, sourceContainerId, sourceSlotIndex, result, equipping: true);
             return result;
         }
 
@@ -56,28 +38,12 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             if (!equipmentContainer.TryGetSlot(equipSlotIndex, out InventorySlot equipSlot) || equipSlot.IsEmpty)
                 return InventoryChangeResult.Fail(InventoryChangeType.Move, InventoryFailReason.NoChange, primarySlotIndex: equipSlotIndex);
 
-            ItemStack previousStack = equipSlot.Stack;
             InventoryChangeResult result = group.TryMoveBetween(
                 equipmentContainerId,
                 equipSlotIndex,
                 targetContainerId,
                 targetSlotIndex);
-            if (!result.Success)
-                return result;
-
-            if (!equipmentContainer.TryGetSlot(equipSlotIndex, out InventorySlot currentSlot))
-                return result;
-
-            ApplySlotTransition(equipSlotIndex, previousStack, currentSlot.Stack);
-            RaiseChanged(
-                currentSlot.IsEmpty ? EquipmentChangeType.Unequip : EquipmentChangeType.Swap,
-                equipSlotIndex,
-                previousStack,
-                currentSlot.Stack,
-                targetContainerId,
-                targetSlotIndex,
-                result);
-
+            ApplyMoveResult(equipmentContainer, equipSlotIndex, equipSlot.Stack, targetContainerId, targetSlotIndex, result, equipping: false);
             return result;
         }
 

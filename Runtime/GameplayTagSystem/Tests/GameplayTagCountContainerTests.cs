@@ -29,6 +29,28 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Tests
     }
 
     [Test]
+    public void RemoveChild_LeavesExplicitParentUntilItsOwnCountIsRemoved()
+    {
+      GameplayTagCountContainer container = new();
+      var parentPresence = new System.Collections.Generic.List<int>();
+      container.RegisterTagEventCallback(ability, GameplayTagEventType.NewOrRemoved,
+        (_, count) => parentPresence.Add(count));
+
+      container.AddTag(ability);
+      container.AddTag(jump);
+      container.RemoveTag(jump);
+
+      Assert.AreEqual(1, container.GetExplicitTagCount(ability));
+      Assert.AreEqual(1, container.GetTagCount(ability));
+      CollectionAssert.AreEqual(new[] { 1 }, parentPresence);
+
+      container.RemoveTag(ability);
+
+      Assert.AreEqual(0, container.GetTagCount(ability));
+      CollectionAssert.AreEqual(new[] { 1, 0 }, parentPresence);
+    }
+
+    [Test]
     public void AddTag_Twice_IncrementsCounts()
     {
       GameplayTagCountContainer container = new();

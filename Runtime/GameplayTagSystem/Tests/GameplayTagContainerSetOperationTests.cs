@@ -54,6 +54,23 @@ namespace PJDev.DevelopKit.Framework.GameplayTagSystem.Tests
     }
 
     [Test]
+    public void Union_DeduplicatesSharedAncestorsAndExplicitTags()
+    {
+      GameplayTagContainer left = new();
+      left.AddTag(jump);
+      GameplayTagContainer right = new();
+      right.AddTag(jump);
+      right.AddTag(roll);
+
+      GameplayTagContainer result = GameplayTagContainer.Union(left, right);
+
+      Assert.AreEqual(2, result.ExplicitTagCount);
+      Assert.AreEqual(4, result.TagCount);
+      Assert.IsTrue(result.HasTagExact(jump));
+      Assert.IsTrue(result.HasTagExact(roll));
+    }
+
+    [Test]
     public void HasAny_DetectsOverlap()
     {
       GameplayTagContainer container = new();

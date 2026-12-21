@@ -58,7 +58,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
                         continue;
 
                     SlotData simulated = slot;
-                    remainder = SimulateSlotAdd(ref simulated, itemId, remainder, definition.MaxStackSize);
+                    remainder = SlotStackMath.Add(ref simulated, itemId, remainder, definition.MaxStackSize);
                 }
             }
 
@@ -70,7 +70,7 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
                 if (definition.IsStackable)
                 {
                     SlotData simulated = default;
-                    remainder = SimulateSlotAdd(ref simulated, itemId, remainder, definition.MaxStackSize);
+                    remainder = SlotStackMath.Add(ref simulated, itemId, remainder, definition.MaxStackSize);
                 }
                 else
                 {
@@ -79,28 +79,6 @@ namespace PJDev.DevelopKit.Framework.InventorySystem.Runtime
             }
 
             return count - remainder;
-        }
-
-        private static int SimulateSlotAdd(ref SlotData slot, int itemId, int amount, int maxStackSize)
-        {
-            if (slot.IsEmpty)
-            {
-                int added = amount < maxStackSize ? amount : maxStackSize;
-                slot.ItemId = itemId;
-                slot.Count = added;
-                return amount - added;
-            }
-
-            if (slot.ItemId != itemId || slot.InstanceId != 0)
-                return amount;
-
-            int remainingSpace = maxStackSize - slot.Count;
-            if (remainingSpace <= 0)
-                return amount;
-
-            int addable = amount < remainingSpace ? amount : remainingSpace;
-            slot.Count += addable;
-            return amount - addable;
         }
 
         private bool PassesCapacityRule(in ItemDefinition definition, int count, out InventoryFailReason reason)

@@ -317,13 +317,12 @@ namespace PJDev.DevelopKit.Framework.AbilitySystem.Runtime
             out AbilityContext context)
         {
             context = default;
-            if (!IsInitialized || isShuttingDown || ability == null || ability.IsActive)
+            if (!IsInitialized || isShuttingDown || ability == null)
                 return false;
 
-            if (tags != null && tags.Container.HasAny(ability.BlockedByTags))
-            {
+            if (!AbilityActivationRules.CanAttempt(ability.IsActive, tags != null ? tags.Container : null, ability.BlockedByTags))
                 return false;
-            }
+
             StatCollection sourceStats = stats?.Stats;
             context = new AbilityContext(this, ability, runtimeOwner, sourceStats,
                 targetStatCollection ?? sourceStats);
