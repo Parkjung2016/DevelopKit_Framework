@@ -100,7 +100,7 @@ host.Initialize(
     new DelegateEquipmentVisualSpawner((request, onCompleted) =>
     {
         AddressableManager.Instance
-            .InstantiateAsync<BaseWeaponVisual>(request.AssetKey)
+            .InstantiateAsync<BaseWeaponVisual>(request.AssetKey, usePool: true)
             .OnCompleted(visual =>
             {
                 visual.Setup(request);
@@ -112,6 +112,8 @@ host.Initialize(
 objectEquipmentSystem.Initialize(inventory, equipmentSetup,
     new EquipmentVisualEffectApplier(host.Controller));
 ```
+
+풀을 사용할 때는 `DelegateEquipmentVisualSpawner`의 해제 콜백을 생략하면 기본 구현이 인스턴스를 풀로 반환합니다. 빈 해제 콜백을 넘기면 기본 반환이 실행되지 않으므로, 직접 지정할 때는 콜백에서 풀 반환까지 처리하세요.
 
 별도 효과를 등록하지 않으면 `ObjectEquipmentSystem`은 Inspector에 연결한 `Visual Host`를 사용합니다. 비워 두면 캐릭터 계층에서 찾습니다. 호스트에 소켓 매핑과 비주얼 생성 설정이 있어야 하며, 커스텀 효과를 직접 전달하는 경우에는 위 예제처럼 비주얼 효과도 함께 등록하세요.
 
