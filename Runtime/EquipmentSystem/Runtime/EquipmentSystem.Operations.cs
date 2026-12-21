@@ -44,6 +44,22 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             return result;
         }
 
+        /// <summary>장비를 가방에 돌려보내지 않고 슬롯에서 제거합니다.</summary>
+        public InventoryChangeResult TryUnequip(int equipSlotIndex)
+        {
+            if (!TryGetEquipmentContainer(out InventoryContainer container))
+                return InventoryChangeResult.Fail(InventoryChangeType.Clear, InventoryFailReason.ContainerNotFound,
+                    primarySlotIndex: equipSlotIndex);
+
+            if (!container.TryGetSlot(equipSlotIndex, out InventorySlot slot))
+                return InventoryChangeResult.Fail(InventoryChangeType.Clear, InventoryFailReason.InvalidSlotIndex,
+                    primarySlotIndex: equipSlotIndex);
+
+            InventoryChangeResult result = container.ClearSlot(equipSlotIndex);
+            ApplySlotResult(container, equipSlotIndex, slot.Stack, null, -1, result, equipping: false);
+            return result;
+        }
+
         public InventoryChangeResult TryUnequipToContainer(
             int equipSlotIndex,
             string targetContainerId,

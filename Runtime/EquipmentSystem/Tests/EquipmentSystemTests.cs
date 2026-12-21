@@ -309,6 +309,27 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
         }
 
         [Test]
+        public void TryUnequip_RemovesEquipmentWithoutMovingItAndFiresEffectsOnce()
+        {
+            int itemId = EquipmentTestValues.WeaponItemId;
+            Assert.IsTrue(main.TryAddItemToSlot(0, itemId, 1).Success);
+            Assert.IsTrue(equipmentSystem.TryEquipItem(itemId, 0).Success);
+            var changes = new System.Collections.Generic.List<EquipmentChangeEventArgs>();
+            equipmentSystem.OnEquipmentChanged += changes.Add;
+
+            Assert.IsTrue(equipmentSystem.TryUnequip(0).Success);
+            Assert.AreEqual(InventoryFailReason.NoChange, equipmentSystem.TryUnequip(0).Reason);
+
+            Assert.IsFalse(equipmentSystem.IsEquipped(0));
+            Assert.AreEqual(1, main.GetItemCount(itemId));
+            Assert.AreEqual(1, effectApplier.UnequipCount);
+            Assert.AreEqual(1, changes.Count);
+            Assert.AreEqual(EquipmentChangeType.Unequip, changes[0].ChangeType);
+            Assert.AreEqual(itemId, changes[0].PreviousStack.ItemId);
+            Assert.IsTrue(changes[0].CurrentStack.IsEmpty);
+        }
+
+        [Test]
         public void TryUnequipToFirstAvailable_MovesItemToMain()
         {
             equipment.TryAddItemToSlot(0, EquipmentTestValues.WeaponItemId, 1);

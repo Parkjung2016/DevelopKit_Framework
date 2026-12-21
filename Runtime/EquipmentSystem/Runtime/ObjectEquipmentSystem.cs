@@ -165,6 +165,26 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                     primarySlotIndex: inventorySlotIndex);
         }
 
+        /// <summary>장비를 가방에 돌려보내지 않고 슬롯에서 제거합니다.</summary>
+        public InventoryChangeResult TryUnequip(int equipSlotIndex)
+        {
+            if (!TryGetRuntime(out EquipmentSystem service, out _))
+                return CreateNotReadyResult(InventoryChangeType.Clear);
+
+            return Complete(service.TryUnequip(equipSlotIndex));
+        }
+
+        /// <summary>카테고리로 찾은 슬롯에서 장비를 제거하고 가방에는 넣지 않습니다.</summary>
+        public InventoryChangeResult TryUnequip(string slotCategory, int occurrence = 0)
+        {
+            if (!TryGetRuntime(out _, out _))
+                return CreateNotReadyResult(InventoryChangeType.Clear);
+
+            return TryGetEquipSlotIndex(slotCategory, out int index, occurrence)
+                ? TryUnequip(index)
+                : InventoryChangeResult.Fail(InventoryChangeType.Clear, InventoryFailReason.InvalidSlotIndex);
+        }
+
         public InventoryChangeResult TryUnequipToInventory(int equipSlotIndex, int inventorySlotIndex)
         {
             if (!TryGetRuntime(out EquipmentSystem service, out ObjectInventorySystem currentInventory))
