@@ -97,8 +97,9 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
             Assert.AreEqual(EquipmentTestValues.WeaponItemId, slot.Stack.ItemId);
         }
 
-        [Test]
-        public void EquipAndUnequip_UsesVisualHostWithoutExplicitEffect()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void EquipAndUnequip_UsesVisualHostWithoutExplicitEffect(bool useSlotCategory)
         {
             var character = new GameObject("Character");
             var socketObject = new GameObject("Hand");
@@ -137,11 +138,26 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
                         complete(SocketItemUtility.FromGameObject(new GameObject("Weapon")))));
 
                 Assert.IsTrue(inventory.TryAddItemToSlot(0, EquipmentTestValues.WeaponItemId, 1).Success);
-                Assert.IsTrue(system.TryEquipFromInventory(0, 0).Success);
+                const string weapon = EquipmentSlotCategories.Weapon;
+                Assert.AreEqual(InventoryFailReason.InvalidSlotIndex,
+                    system.TryEquipFromInventory(0, weapon, occurrence: 1).Reason);
+                Assert.IsTrue((useSlotCategory
+                    ? system.TryEquipFromInventory(0, weapon)
+                    : system.TryEquipFromInventory(0, 0)).Success);
                 Assert.IsTrue(socket.HasItem);
                 Assert.AreEqual(1, socket.transform.childCount);
 
-                Assert.IsTrue(system.TryUnequipToFirstInventorySlot(0).Success);
+                if (useSlotCategory)
+                {
+                    Assert.IsTrue(system.TryUnequipToInventory(weapon, inventorySlotIndex: 2).Success);
+                    Assert.AreEqual(EquipmentTestValues.WeaponItemId, inventory.GetSlot(2).Stack.ItemId);
+                    Assert.IsTrue(system.TryEquipFromInventory(2, weapon).Success);
+                    Assert.IsTrue(system.TryUnequipToFirstInventorySlot(weapon).Success);
+                }
+                else
+                {
+                    Assert.IsTrue(system.TryUnequipToFirstInventorySlot(0).Success);
+                }
                 Assert.IsFalse(socket.HasItem);
                 Assert.AreEqual(0, socket.transform.childCount);
             }

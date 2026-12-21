@@ -153,6 +153,18 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                 equipSlotIndex));
         }
 
+        /// <summary>가방의 지정 슬롯에서 카테고리로 찾은 장비 슬롯에 장착합니다.</summary>
+        public InventoryChangeResult TryEquipFromInventory(int inventorySlotIndex, string slotCategory, int occurrence = 0)
+        {
+            if (!TryGetRuntime(out _, out _))
+                return CreateNotReadyResult(InventoryChangeType.Move);
+
+            return TryGetEquipSlotIndex(slotCategory, out int index, occurrence)
+                ? TryEquipFromInventory(inventorySlotIndex, index)
+                : InventoryChangeResult.Fail(InventoryChangeType.Move, InventoryFailReason.InvalidSlotIndex,
+                    primarySlotIndex: inventorySlotIndex);
+        }
+
         public InventoryChangeResult TryUnequipToInventory(int equipSlotIndex, int inventorySlotIndex)
         {
             if (!TryGetRuntime(out EquipmentSystem service, out ObjectInventorySystem currentInventory))
@@ -164,6 +176,18 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                 inventorySlotIndex));
         }
 
+        /// <summary>카테고리로 찾은 슬롯의 장비를 가방의 지정 슬롯으로 옮깁니다.</summary>
+        public InventoryChangeResult TryUnequipToInventory(string slotCategory, int inventorySlotIndex, int occurrence = 0)
+        {
+            if (!TryGetRuntime(out _, out _))
+                return CreateNotReadyResult(InventoryChangeType.Move);
+
+            return TryGetEquipSlotIndex(slotCategory, out int index, occurrence)
+                ? TryUnequipToInventory(index, inventorySlotIndex)
+                : InventoryChangeResult.Fail(InventoryChangeType.Move, InventoryFailReason.InvalidSlotIndex,
+                    secondarySlotIndex: inventorySlotIndex);
+        }
+
         public InventoryChangeResult TryUnequipToFirstInventorySlot(int equipSlotIndex)
         {
             if (!TryGetRuntime(out EquipmentSystem service, out ObjectInventorySystem currentInventory))
@@ -172,6 +196,17 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             return Complete(service.TryUnequipToFirstAvailable(
                 equipSlotIndex,
                 currentInventory.ContainerId));
+        }
+
+        /// <summary>카테고리로 찾은 슬롯의 장비를 가방의 첫 빈 슬롯으로 옮깁니다.</summary>
+        public InventoryChangeResult TryUnequipToFirstInventorySlot(string slotCategory, int occurrence = 0)
+        {
+            if (!TryGetRuntime(out _, out _))
+                return CreateNotReadyResult(InventoryChangeType.Move);
+
+            return TryGetEquipSlotIndex(slotCategory, out int index, occurrence)
+                ? TryUnequipToFirstInventorySlot(index)
+                : InventoryChangeResult.Fail(InventoryChangeType.Move, InventoryFailReason.InvalidSlotIndex);
         }
 
         public InventoryChangeResult TrySwapEquippedSlots(int equipSlotA, int equipSlotB)
