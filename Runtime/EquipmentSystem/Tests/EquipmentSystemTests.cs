@@ -1,6 +1,8 @@
 using NUnit.Framework;
 using PJDev.DevelopKit.Framework.EquipmentSystem.Runtime;
 using PJDev.DevelopKit.Framework.InventorySystem.Runtime;
+using PJDev.DevelopKit.Framework.SocketSystem.Runtime;
+using UnityEditor;
 using UnityEngine;
 using EquipmentService = PJDev.DevelopKit.Framework.EquipmentSystem.Runtime.EquipmentSystem;
 
@@ -88,6 +90,66 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Tests
             Assert.IsTrue(readOnly.IsEquipped(0));
             Assert.IsTrue(readOnly.TryGetEquippedSlot(0, out InventorySlot slot));
             Assert.AreEqual(EquipmentTestValues.WeaponItemId, slot.Stack.ItemId);
+        }
+
+        [Test]
+        public void EquipAndUnequip_UsesVisualHostWithoutExplicitEffect()
+        {
+            var character = new GameObject("Character");
+            var socketObject = new GameObject("Hand");
+            socketObject.transform.SetParent(character.transform);
+            var inventorySetup = ScriptableObject.CreateInstance<InventorySetupSO>();
+            var mainConfig = ScriptableObject.CreateInstance<InventoryConfigSO>();
+            IItemCatalog previousCatalog = ItemCatalog.IsReady ? ItemCatalog.Current : null;
+            try
+            {
+                ItemCatalog.Set(EquipmentTestItemDatabase.Shared);
+                inventorySetup.ContainerConfigs = new[] { mainConfig };
+                var inventory = character.AddComponent<ObjectInventorySystem>();
+                inventory.Initialize(inventorySetup, registerGlobalCatalogs: false);
+                inventory.Group.RegisterContainer(EquipmentTestFixtures.CreateCategorizedEquipmentContainer());
+
+                var socket = socketObject.AddComponent<ObjectSocket>();
+                var sockets = character.AddComponent<ObjectSocketSystem>();
+                sockets.RebuildSocketCache();
+                var host = character.AddComponent<ObjectEquipmentVisualHost>();
+                using (var serialized = new SerializedObject(host))
+                {
+                    serialized.FindProperty("socketSystem").objectReferenceValue = sockets;
+                    SerializedProperty bindings = serialized.FindProperty("slotSocketBindings");
+                    bindings.arraySize = 1;
+                    SerializedProperty binding = bindings.GetArrayElementAtIndex(0);
+                    binding.FindPropertyRelative("EquipSlotIndex").intValue = 0;
+                    binding.FindPropertyRelative("SocketKey").stringValue = socketObject.name;
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                var system = character.AddComponent<ObjectEquipmentSystem>();
+                system.Initialize(inventory, setup);
+                host.Initialize(setup,
+                    new DelegateEquipmentVisualResolver((_, _, _, _) => EquipmentVisualDefinition.FromModelKey("weapon")),
+                    new DelegateEquipmentVisualSpawner((in EquipmentVisualSpawnRequest _, EquipmentVisualSpawnCompletedHandler complete) =>
+                        complete(SocketItemUtility.FromGameObject(new GameObject("Weapon")))));
+
+                Assert.IsTrue(inventory.TryAddItemToSlot(0, EquipmentTestValues.WeaponItemId, 1).Success);
+                Assert.IsTrue(system.TryEquipFromInventory(0, 0).Success);
+                Assert.IsTrue(socket.HasItem);
+                Assert.AreEqual(1, socket.transform.childCount);
+
+                Assert.IsTrue(system.TryUnequipToFirstInventorySlot(0).Success);
+                Assert.IsFalse(socket.HasItem);
+                Assert.AreEqual(0, socket.transform.childCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(character);
+                Object.DestroyImmediate(inventorySetup);
+                Object.DestroyImmediate(mainConfig);
+                if (previousCatalog == null)
+                    ItemCatalog.Clear();
+                else
+                    ItemCatalog.Set(previousCatalog);
+            }
         }
         [Test]
         public void Constructor_NullSetup_ThrowsArgumentNullException()

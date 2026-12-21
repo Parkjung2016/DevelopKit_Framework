@@ -113,6 +113,8 @@ objectEquipmentSystem.Initialize(inventory, equipmentSetup,
     new EquipmentVisualEffectApplier(host.Controller));
 ```
 
+별도 효과를 등록하지 않으면 `ObjectEquipmentSystem`은 Inspector에 연결한 `Visual Host`를 사용합니다. 비워 두면 캐릭터 계층에서 찾습니다. 호스트에 소켓 매핑과 비주얼 생성 설정이 있어야 하며, 커스텀 효과를 직접 전달하는 경우에는 위 예제처럼 비주얼 효과도 함께 등록하세요.
+
 `ObjectEquipmentSystem.Initialize()`과 `ObjectEquipmentVisualHost.Initialize()`를 다시 호출하면 기존 런타임 연결과 비주얼이 먼저 정리됩니다. 오브젝트 풀로 반환하는 경우에는 두 컴포넌트의 `Clear()`를 호출해 명시적으로 해제할 수 있습니다.
 
 커스텀 비주얼(애니·VFX 등)은 프리팹에 `SocketItemComponent`를 상속한 컴포넌트를 붙이고 Spawner가 그 `ISocketItem`을 반환하면 됩니다.

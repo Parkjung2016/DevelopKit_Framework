@@ -165,15 +165,20 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
 
         private void ReleaseSlotVisual(SlotVisualState state)
         {
-            if (state.SocketItem != null)
-            {
-                (state.Spawner ?? spawner).Release(state.SocketItem);
-                state.SocketItem = null;
-                state.Spawner = null;
-            }
-
-            state.Socket?.ClearItem();
+            ISocketItem item = state.SocketItem;
+            IEquipmentVisualSpawner owner = state.Spawner ?? spawner;
+            ObjectSocket socket = state.Socket;
+            state.SocketItem = null;
+            state.Spawner = null;
             state.Socket = null;
+
+            if (item == null)
+                return;
+
+            if (socket != null && ReferenceEquals(socket.CurrentItem, item))
+                socket.ClearItem();
+
+            owner.Release(item);
         }
 
         private void RebuildSlotSocketBindings(EquipmentVisualSlotSocketBinding[] slotSocketBindings)

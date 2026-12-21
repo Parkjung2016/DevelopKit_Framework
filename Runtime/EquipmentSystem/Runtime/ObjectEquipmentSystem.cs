@@ -13,8 +13,11 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
         [SerializeField] private EquipmentSetupSO setup;
         [Tooltip("Optional. Searches this character's hierarchy when Inventory is not assigned.")]
         [SerializeField] private Transform characterRoot;
+        [Tooltip("Optional. Used for equipment visuals when no effect applier is supplied in code.")]
+        [SerializeField] private ObjectEquipmentVisualHost visualHost;
 
         private EquipmentSystem equipment;
+        private ObjectEquipmentVisualHost activeVisualHost;
 
         public ObjectInventorySystem Inventory => inventory;
         public EquipmentSetupSO Setup => setup;
@@ -57,6 +60,13 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                 CDebug.LogWarning(
                     $"ObjectEquipmentSystem : equipment container '{resolvedSetup.ContainerId}' was not found.");
                 return;
+            }
+
+            if (effectApplier == null)
+            {
+                activeVisualHost = visualHost != null ? visualHost : FindVisualHost();
+                if (activeVisualHost != null)
+                    effectApplier = EquipmentVisualEffectApplier.ForHost(activeVisualHost);
             }
 
             var service = new EquipmentSystem(
@@ -128,6 +138,11 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                 : this.GetComponentInHierarchy<ObjectInventorySystem>(true);
         }
 
+        private ObjectEquipmentVisualHost FindVisualHost() =>
+            characterRoot != null
+                ? characterRoot.GetComponentInChildren<ObjectEquipmentVisualHost>(true)
+                : this.GetComponentInHierarchy<ObjectEquipmentVisualHost>(true);
+
         private InventoryChangeResult Complete(InventoryChangeResult result)
         {
             if (result.Success)
@@ -160,6 +175,9 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
                 equipment.OnEquipmentChanged -= HandleEquipmentChanged;
 
             equipment = null;
+            if (activeVisualHost != null)
+                activeVisualHost.Controller?.ClearAll();
+            activeVisualHost = null;
         }
 
         private void OnDestroy() => ReleaseRuntime();

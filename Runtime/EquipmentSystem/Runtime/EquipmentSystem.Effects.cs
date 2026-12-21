@@ -24,8 +24,10 @@ namespace PJDev.DevelopKit.Framework.EquipmentSystem.Runtime
             if (previousStack.IsEmpty)
                 return;
 
-            if (group.ItemDatabase.TryGetDefinition(previousStack.ItemId, out ItemDefinition definition))
-                effectApplier.OnUnequipped(equipSlotIndex, previousStack, definition);
+            if (!group.ItemDatabase.TryGetDefinition(previousStack.ItemId, out ItemDefinition definition))
+                definition = new ItemDefinition(previousStack.ItemId);
+
+            effectApplier.OnUnequipped(equipSlotIndex, previousStack, definition);
         }
 
         private void RaiseChanged(
